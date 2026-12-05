@@ -2,39 +2,28 @@
 
 > Both agents read this file. Read it before starting; append before stopping.
 
-**Last handoff:** 2026-10-27T08:25:06.673240+00:00
+**Last handoff:** 2026-11-26T10:00:37.837132+00:00
 **Detected event:** STALLED (n/a)
-**Session:** `07e87a95-9d89-4411-b875-f892056e9950`
-**Classification:** `reasoning` — 12 distinct files touched — multi-file change
+**Session:** `3edf2113-06e3-49f7-b27c-05b5d13dd995`
+**Classification:** `reasoning` — no clear mechanical signal — defaulting to safe (notify)
 
 ## What was in flight
 
-**User's last asks:**
-- # WORK ORDER — Soldier COUNCIL-RESCUE (finish + verify the live council beat)
-
-You are a Command Code soldier. cwd IS the project root. Read first: `SPINE.md`, then the intended order `/home/cosmicnoob/.hermes/cache/scratch/wo-live-council.md`.
-
-## Situation
-
-The first council soldier hit its turn cap; its work sits UNCOMMITTED. The working tree currently has these modified files: `src/screens/OutlookScreen.tsx`, `src/services/advisoryKey.ts`, `src/services/llmAdapters.ts`, `src/services/llmService.ts`, `src/services/providers.ts`, `src/utils/secureStorage.ts`, `tests/advisoryKey.test.ts`, `ts
-- Gentle nudge: the user’s request still has unfinished work you can advance right now. Pick up the next useful step and keep going. If you are actually done, or the next step needs the user’s permission, a decision, or information only they have, say so in one line and stop.
-
 **Command Code's last plan:**
 
-> `thinkingBudget: 0` cleanly gives 3/3 notes on the one model that isn't flooded (3.1-flash-lite and 3.8-flash are 503 right now, so that parameter is proven on the 3.5 family only). This is a real shipped-code bug, so I'm fixing it.
+> The "More" header button didn't trigger. Let me check the Portfolio add-modal and More screen so I can seed data and navigate correctly.
 
-## Approach
-Add `thinkingConfig: { thinkingBudget: 0 }` to the Gemini `generationConfig` in `buildRequest`, because Gemini 3.x counts thinking tokens against `maxOutputTokens` and measured `thoughts=979` left only 41 tokens for the actual reply, truncating the council at one voice (`finishReason=MAX_TOKENS`). Disabling thinking measured `finishReason=STOP`, 274 output tokens, 3/3 attributed notes. It also stops the same truncation from silently shortening advisory-chat answers. Alternatives considered: (a) raise `maxOutputTokens` — measured to fail, thinking expands to fill it (2048 → `thoughts=1967`, still `MAX_TOKENS`); (b) pass a per-call flag through `As
-
-**Last tools:** edit_file
+**Last tools:** shell_command
 
 ## What changed on disk
 
 ```
-(no diff since last commit)
+.handoff/STATE.md        |   94 +--
+ .handoff/last-diff.patch | 1587 ++++++++++++++++++++++++++++++++++++++++++++--
+ 2 files changed, 1596 insertions(+), 85 deletions(-)
 ```
 
-Full patch: (none)
+Full patch: `/home/cosmicnoob/rahnuma-sabre/.handoff/last-diff.patch`
 
 ## Next action
 
@@ -43,34 +32,46 @@ Full patch: (none)
 ---
 <!-- handoff-log -->
 
-### 2026-10-25T13:14:48.259507+00:00 — reasoning
-- event: STALLED · session `98456ee5-d809-44a0-94b8-d2fe5aac88cd`
-- reason: plan mentions 'trade-off'
-- uncommitted: 6 files
+### 2026-11-22 — Command Code (blocker-fix-rescue)
+- event: COMPLETED · audit blockers 1–3 closed + first screen render tests; versionCode untouched (14)
+- commit: `1f5cd4f` fix(ledger): honest FIRE math, README truth, imported assets in net worth + dashboard render tests (rescued)
+- rescued: the turn-capped blocker-fix beat — its three fixes were on disk uncommitted; verified each against `docs/AUDIT-2026-11.md`'s letter, repaired two defects, then gated and committed
+- files: README.md, STATE.md, SPINE.md, package.json, package-lock.json, src/screens/DashboardScreen.tsx, src/screens/SettingsScreen.tsx, src/utils/calculators.ts, tests/calculators.test.ts + new tests/dashboardRender.test.ts and tests/aux/{renderHarness.mjs,navStub.cjs,fontsStub.cjs,sqliteStub.cjs}
+- gates: `npm run ts:check` exit 0 · `npm test` 251/251 pass (0 fail/skip/todo) · `grep -n "nothing ships" README.md` → none · `grep -c getAssets src/screens/DashboardScreen.tsx` = 2 · render tests present for both dashboard states
+- FIRE reproduction: before `Rs. 250,000 / Rs. 300 · 100.0% of target · FIRE Achieved!` → after `Add your monthly expenses in Settings to see your FIRE math`
+- repairs to the rescued work: `sucrase` promoted to an explicit devDependency (was reachable only by hoisting through `@expo/config`); the false "57 unit tests … no test dependencies" line corrected in README.md:95 and STATE.md:63; the honest-state gate no longer hides an explicit Settings `fire_target` (a target exists if expenses OR a saved target does), and the years line names the missing expense series instead of claiming the target is unreachable
+- deps: `react-test-renderer` 19.1.0 + `sucrase` ~3.35.1 — devDependencies only, zero `src/` imports, no runtime change
+- versionCode left at 14 (NAV lane owns it); `app.json` and `android/` untouched by this beat
+- WO `.beat/wo-blocker-fix.md` and `.beat/wo-fix-rescue.md` deleted after commit; `.beat/wo-sigint-fire.md` left alone — different lane, still open
+- untouched: `.handoff/STATE.md` + `.handoff/last-diff.patch` remain uncommitted (machine-written, another lane)
+- ENV NOTE: this shell exports `NODE_ENV=production`, so a bare `npm install` prunes devDependencies and removes `react-test-renderer`, breaking `tests/dashboardRender.test.ts`. Use `npm install --include=dev`. Repo/lockfile are correct; this is shell-local only.
+- next: audit's remaining work list (5 more items) is untouched — 9→5 tab bar, first-run onboarding path, mutual-fund NAVs, ABI split, license. No push, no forge.
 
 ---
-### 2026-10-25T13:30:00Z — brand-r5 (Command Code soldier)
-- event: COMMITTED + BUILT + ROTATED — one commit `21121bc`, r5 rung forged, NOT pushed (General verifies and pushes). Working tree is CLEAN of tracked changes as of this entry (the "uncommitted: 6 files" note above is stale — those landed in `41d00ff`/`2338119`/`fd8b591`).
-- shipped (one commit, `feat(brand): true-black hero logo approved by founder — assets regenerated`): `scripts/generate_brand.py` rewritten to the board's own 512-unit master-SVG geometry, the four `assets/*.png`, `app.json` (adaptive ground `#05090d`→`#000000`, versionCode 4→5), `android/app/build.gradle` versionCode 5, `android/.../values/colors.xml` iconBackground `0xff000000`, all re-emitted mipmap/splash resources, +2 SPINE entries (`[brand-r5]`, `[forge-r5]`).
-- what the icon now is: pure `#000000` ground, Times-class serif capital R at 0.76× (font = `LiberationSerif-Regular.ttf`, metric-compatible with Times New Roman; the script hard-fails if no candidate exists so bytes never drift), ascending six-point emerald ticker `M41 440 L133 379 L205 399 L297 276 L379 215 L451 123` at 9% line / 16% glow / 28% end dot, 22% pre-rounded ground. The old compass/ڕ monogram is gone.
-- fidelity proof: headless-Chrome raster of the board's own master SVG at 1024 vs `assets/icon.png` = mean abs diff 0.11/255, 67 px > 32 (0.006%), R ink bbox identical at x 275–769 / y 265–773. Determinism: two consecutive runs byte-identical (icon `55d29540…`, adaptive/splash `0180fb70…`, favicon `716b54b5…`).
-- artifact: `~/Downloads/releases/rahnuma-sabre-r5-local-v5.apk` — 66,807,126 B — sha256 `7964125d886655c7a38fc9a9fbc9cd7e0a10d9bf57f87039045054f388dce879`; `~/Downloads/rahnuma-sabre-latest.apk` rotated to the same hash.
-- build: `./gradlew assembleRelease --no-daemon` — BUILD SUCCESSFUL in 1m 22s (83s wall, 47 executed / 338 up-to-date). versionCode 5 on both `aapt dump badging` and `apkanalyzer`. Signer `638b05a8…` = identical to r4, so r5 installs as an in-place upgrade. Ladder re-verified before AND after rotation: r1 `d00f5705…` / r2 `35ec4980…` / r3 `1cb7563a…` / r4 `07720da7…` byte-unchanged, no old rung touched.
-- packaged-brand proof (not just on disk): adaptive-icon XML background resolves to `color/iconBackground` = `0xff000000`; foreground xxxhdpi 432×432 is fully transparent (0 opaque-black px, 9,559 paper px); round icon xxxhdpi 192×192 is a 78.4%-opaque pure-black ground under the R.
-- gates: `tsc --noEmit` clean · 101/101 tests.
-- two judgment calls, both deliberate: (1) NO emerald hairline — the approved row-01 hero has none; the hairline only exists on row 03's ink-ground variant. (2) `splash.backgroundColor` stays `#05090d` (it hands off to the app's ink body; flipping it would seam on every cold start). Prebuild's rewrite of `package.json` android/ios scripts to `expo run:*` was reverted and excluded.
-- caveat: prebuild PRESERVED the hand-added `hasReleaseKeystore` block in `android/app/build.gradle` and `android/keystore.properties` this time — but that block is a hand edit inside a generated file, so every future rung must re-check it or silently fall back to debug signing (which would break upgrade-installs).
-- next: General verifies the r5 sha and installs on the phone (mobile data — this box's IP is Yahoo-429-blocked, so the phone ride is still the real validator for live quotes). Still open from earlier lanes: r5 on-device check of the new true-black icon at 48px in the notification shade, and the Dashboard `getAssets()` net-worth merge.
+### 2026-11-22 — Command Code (forge-r16)
+- event: COMPLETED · FORGE-R16 local release v16 forged + ladder rotated; commit `72d7b6a`
+- basis: HEAD `0fec0fd` (post-ready polish). No prebuild, no source change: `git show --name-only HEAD` = `SPINE.md` only.
+- config sync: `app.json` versionCode **16** AND `android/app/build.gradle` versionCode **16** — already in sync, so step 8's "config commit only if mismatch" did not fire; the commit carries the SPINE r16 rung record (precedent: r13/r14 forge commits committed SPINE alone when config was clean).
+- build: `./gradlew assembleRelease --no-daemon` → **BUILD SUCCESSFUL in 50s** (385 actionable tasks: 42 executed, 343 up-to-date).
+- artifact: 70,138,075 B, sha256 `ace57d3e4c342f5d3defc335cfd4b7045a71cb513ff0e2f44d149f943a8134f2`, `file` = `Android package (APK), with gradle app-metadata.properties`, `assets/index.android.bundle` 1,822,468 B (r15: 1,818,920 B), `apkanalyzer manifest version-code` = **16**.
+- provenance: signer `CN=Rahnuma SABRE, OU=Preview` sha256 `638b05a8…` — same cert as r4–r15, in-place upgrade. APK delta vs r15 **+3,548 B**, exactly the bundle delta, so r16 is not a versionCode-only re-stamp.
+- rotation: `~/Downloads/releases/rahnuma-sabre-r16-local-v16.apk` + `rahnuma-sabre-latest.apk` (copy, `cmp` identical).
+- ladder: all fourteen prior rungs byte-identical before AND after rotation; **N-1 = r15 `4f9da99e…` unchanged**.
+- leak gate: `grep -rn "gsk_" src tests scripts docs android/app/src` = **0** (exit 1).
+- signing: `keystore.properties` present (git-ignored), release fallback `hasReleaseKeystore ? release : debug` intact, both keystores git-ignored and untracked, `local.properties` `sdk.dir` present and git-ignored.
+- WO `.beat/wo-forge-r16.md` deleted after commit.
+- untouched: `.handoff/STATE.md` + `.handoff/last-diff.patch` remain uncommitted (machine-written, another lane); `.beat/harvest/*` left alone.
+- next: General publishes r16 after verification. No push, no release from this lane.
 
 ---
-### 2026-10-25T15:28:46.904309+00:00 — reasoning
-- event: STALLED · session `45d05f18-b314-435c-9042-e3ba2b688229`
-- reason: 4 distinct files touched — multi-file change
-- uncommitted: 6 files
+### 2026-11-22T15:56:50.949698+00:00 — mechanical
+- event: STALLED · session `1f92ab38-06f4-4965-803d-93289cfa6be9`
+- reason: plan mentions 'Commit'
+- uncommitted: 4 files
 
 ---
 
-### 2026-10-27T08:25:06.673240+00:00 — reasoning
-- event: STALLED · session `07e87a95-9d89-4411-b875-f892056e9950`
-- reason: 12 distinct files touched — multi-file change
-- uncommitted: 6 files
+### 2026-11-26T10:00:37.837132+00:00 — reasoning
+- event: STALLED · session `3edf2113-06e3-49f7-b27c-05b5d13dd995`
+- reason: no clear mechanical signal — defaulting to safe (notify)
+- uncommitted: 5 files
