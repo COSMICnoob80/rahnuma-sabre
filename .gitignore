@@ -54,3 +54,7 @@ android/captures/
 # dotfiles
 .cache/
 .local/
+.beat/
+.handoff/
+.commandcode/
+dist-web/
