@@ -1,0 +1,65 @@
+{
+  "meta": "mode demo · on-device · no server · no account",
+  "beats": [
+    {
+      "shot": "frames/01-dashboard.png",
+      "out": "osh/01.png",
+      "section": "The idea",
+      "subhead": "A private mirror for PSX investors. Your holdings, your arithmetic — on the phone, never on a server.",
+      "bullets": [
+        "No account, no signup, no cloud. One PIN guards the ledger on the device.",
+        "It never tells you what to buy or sell. It restates your own plan and the price.",
+        "Every build ships as a public GitHub release with a recorded sha256."
+      ],
+      "caption": "The gate everyone meets first: a ledger that lives on your phone and nowhere else."
+    },
+    {
+      "shot": "frames/02-portfolio.png",
+      "out": "osh/02.png",
+      "section": "The ledger",
+      "subhead": "PSX holdings and ETFs, searchable from a catalog pulled from the exchange's own data portal.",
+      "bullets": [
+        "Ticker picker covers the KSE-100, top movers and all 9 listed ETFs — type three letters, pick the company.",
+        "Statement import accepts bank CSVs and FBR text exports in batches, with duplicate detection before anything writes.",
+        "X-ray: weights, top-5 concentration, HHI, sector split — computed from your ledger alone."
+      ],
+      "caption": "Import once. From then on every number is arithmetic on your own record — no re-entry, no cloud sync."
+    },
+    {
+      "shot": "frames/03-command.png",
+      "out": "osh/03.png",
+      "section": "One strip, local and global",
+      "subhead": "KSE-100, S&P 500, NASDAQ, gold, silver, copper, Brent, USD/PKR, and PMEX tola gold and silver — side by side.",
+      "bullets": [
+        "PMEX prices arrive in PKR per tola, native. Derived silver is labelled 'derived', never dressed as native.",
+        "Every card carries a freshness chip. When a feed is silent the card says STALE or offline — it never invents a number.",
+        "Feeds load slowly on this host network, so this frame shows the honest waiting state on purpose."
+      ],
+      "caption": "Honesty as a feature: a card that cannot reach its feed says so. No fake live numbers, ever."
+    },
+    {
+      "shot": "frames/07-costs.png",
+      "out": "osh/04.png",
+      "section": "What it costs",
+      "subhead": "One grid: what this app charges, and what the alternatives are reported to charge — every number dated and sourced.",
+      "bullets": [
+        "Rahnuma: PKR 0. No account, no contract, no call.",
+        "A pro advisory seat is reported at $31,980 a year, about PKR 8.8 million at the dated rate.",
+        "Brokerage fees are the broker's business, not ours — the grid says so instead of guessing."
+      ],
+      "caption": "The honest fee page: our zero against reported seats, each number carrying its own source and date."
+    },
+    {
+      "shot": "frames/06-more.png",
+      "out": "osh/05.png",
+      "section": "The rest of the console",
+      "subhead": "Calculators, a neutral provider directory, market outlook and the morning briefing — behind one More screen.",
+      "bullets": [
+        "Calculators for CGT, SIP and asset ROI, with the formulas visible.",
+        "A directory of 58 AMCs and brokers from public registry data — no rankings, no endorsements.",
+        "The council reads the day's state in a fixed four-part shape: facts, both sides, risks, what would change it."
+      ],
+      "caption": "Bonus tools stay out of the way until you want them. The law holds in every screen: information, never advice."
+    }
+  ]
+}
