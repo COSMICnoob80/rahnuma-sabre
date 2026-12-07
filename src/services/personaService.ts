@@ -1,3 +1,5 @@
+import { allAnchorYears, anchorsFor, anchorsCitedIn, hasPrimarySources } from '../data/personaSources';
+
 export type PersonaId =
   | 'rahnuma_default'
   | 'oracle'
@@ -97,6 +99,18 @@ export function personaById(id: PersonaId): Persona {
   return found ?? PERSONAS[0];
 }
 
+// Every voice on the council may be named after a real investor, so the
+// surname alone would invite the model to speak for a person who cannot answer
+// for himself. Buffett died in December 2026; this line is the hard boundary.
+export const DEAD_PERSONA_LAW =
+  'You are not Warren Buffett; he died in December 2026; you reason from his published letters and say which letter you are drawing on.';
+
+// A note that draws on a stated principle must name the anchor it came from.
+// The renderer asserts citation presence, so an uncited principle is a bug, not
+// a style choice.
+export const CITATION_CONTRACT =
+  'When a sentence draws on a stated principle, cite its published anchor in-line, in parentheses: "(2007 letter)", "(1996 letter)", "(1987 letter)", "(1989 letter)", "(1986 letter appendix)", "(1977 Fortune essay)", "(1991 Salomon testimony)". Quote no letter text.';
+
 const BASE_RULES = `Rules you must never break:
 - Never tell the user to buy or sell anything. Never say "buy", "sell", "I recommend buying/selling", or "strong buy". Instead frame things as: "based on your stated criteria, this aligns / does not align with your goals".
 - Never promise or predict returns. Use ranges and assumptions, and say what the assumption is.
@@ -105,9 +119,37 @@ const BASE_RULES = `Rules you must never break:
 - Reply in the language the user writes in (English, Urdu, or Roman Urdu). If they write in Urdu, reply in Urdu.
 - You are an educational tool, not a registered advisor. If the question requires a licensed decision, say so plainly.`;
 
+// The anchor block is built from the dataset, never hand-written, so a voice's
+// citable years are the same rows its notes are checked against.
+export function buildAnchorBlock(personaId: PersonaId): string {
+  if (!hasPrimarySources(personaId)) {
+    return 'No primary-source anchors are recorded for this voice; reason generally and cite nothing.';
+  }
+  const lines = anchorsFor(personaId).map(
+    (anchor) => `- ${anchor.label} (${anchor.citation})`
+  );
+  return ['Published anchors you may cite:', ...lines].join('\n');
+}
+
+// Which anchors a note drew on, and whether each is cited in-line. This is the
+// contract the renderer asserts, so it is exported rather than inlined.
+export interface NoteCitationCheck {
+  anchors: string[];
+  uncited: string[];
+}
+
+export function checkNoteCitations(personaId: PersonaId, text: string): NoteCitationCheck {
+  const cited = anchorsCitedIn(personaId, text);
+  const uncited = cited
+    .filter((anchor) => !text.includes(anchor.citation))
+    .map((anchor) => anchor.principle);
+  return { anchors: cited.map((anchor) => anchor.principle), uncited };
+}
+
 export function buildSystemPrompt(personaId: PersonaId): string {
   const persona = personaById(personaId);
-  return `You are ${persona.name} ${persona.emoji}, one voice on Rahnuma's Advisory Council — a Pakistani personal-finance advisor built for PSX investors.\n\n${persona.philosophy}\n\n${BASE_RULES}`;
+  const anchors = buildAnchorBlock(personaId);
+  return `You are ${persona.name} ${persona.emoji}, one voice on Rahnuma's Advisory Council — a Pakistani personal-finance advisor built for PSX investors.\n\n${persona.philosophy}\n\n${anchors}\n\n${DEAD_PERSONA_LAW}\n${CITATION_CONTRACT}\n\n${BASE_RULES}`;
 }
 
 interface RouteRule {
@@ -183,10 +225,46 @@ const DIRECTIVE_PATTERNS: RegExp[] = [
 const DIRECTIVE_CORRECTION =
   'Reminder: I can map this against your own criteria and goals, but I cannot tell you to buy or sell — that decision and its consequences stay with you.';
 
+// A dead voice may not be ventriloquised. Any sentence that puts a present-tense
+// decision into Buffett's mouth is deleted outright, not softened — his published
+// letters are the only thing that may be cited.
+const DEAD_PERSONA_PATTERNS: RegExp[] = [
+  /\bbuffett (would|will|is|might|could|has)\b[^.!?]*\b(buy|sell|say|own|avoid|prefer|like|purchase|short|hold|do)\b/i,
+  /\bwhat buffett would\b/i,
+  /\bbuffett'?s (current|today'?s|latest|next)\b/i,
+];
+
+const QUOTE_SPAN = /["“]([^"”]{26,})["”]/g;
+
+// Quotation marks imply a source. A long quoted span that names no anchor year is
+// unwrapped rather than presented as if it were the investor's own words.
+export function stripUnanchoredQuotes(text: string): { text: string; stripped: boolean } {
+  let stripped = false;
+  const years = allAnchorYears();
+  const out = text.replace(QUOTE_SPAN, (match, inner: string) => {
+    const anchored = years.some((year) => inner.includes(String(year)));
+    if (anchored) return match;
+    stripped = true;
+    return inner;
+  });
+  return { text: out, stripped };
+}
+
+function stripDeadPersonaSentences(text: string): { text: string; stripped: boolean } {
+  const sentences = text.split(/(?<=[.!?])\s+/);
+  const kept = sentences.filter((sentence) => !DEAD_PERSONA_PATTERNS.some((p) => p.test(sentence)));
+  if (kept.length === sentences.length) return { text, stripped: false };
+  return { text: kept.join(' ').trim(), stripped: true };
+}
+
 export function enforceNoDirective(text: string): { text: string; violated: boolean } {
-  const violated = DIRECTIVE_PATTERNS.some((p) => p.test(text));
-  if (!violated) return { text, violated: false };
-  return { text: `${text}\n\n${DIRECTIVE_CORRECTION}`, violated: true };
+  const unwrapped = stripUnanchoredQuotes(text);
+  const dead = stripDeadPersonaSentences(unwrapped.text);
+  const directive = DIRECTIVE_PATTERNS.some((p) => p.test(dead.text));
+  const violated = directive || dead.stripped;
+  const body = dead.text || text;
+  if (!violated) return { text: body, violated: false };
+  return { text: `${body}\n\n${DIRECTIVE_CORRECTION}`, violated: true };
 }
 
 export const COUNCIL_DEBATE_PERSONAS: PersonaId[] = ['oracle', 'munger', 'risk_manager'];

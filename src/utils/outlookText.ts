@@ -37,6 +37,10 @@ export interface CouncilNote {
   org: string | null;
   initials: string;
   text: string;
+  /** Anchor chips for this note, e.g. "2007 letter". */
+  citations?: string[];
+  /** Set only when the voice has no published source to cite. */
+  sourceLabel?: string | null;
 }
 
 export interface CouncilNotesView {

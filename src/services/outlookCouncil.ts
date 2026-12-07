@@ -9,8 +9,9 @@
 
 import type { InstrumentQuote } from './globalMarkets';
 import { formatChangePct, formatOutlookNumber, freshnessChip } from './globalMarkets.ts';
-import { enforceNoDirective, personaById } from './personaService.ts';
+import { CITATION_CONTRACT, DEAD_PERSONA_LAW, buildAnchorBlock, enforceNoDirective, personaById } from './personaService.ts';
 import type { Persona, PersonaId } from './personaService';
+import { citationChipsFor } from '../data/personaSources';
 import type { AskOptions, AskResult } from './llmService';
 import type { ProviderId } from './providers';
 import type { CouncilNote } from '../utils/outlookText';
@@ -88,7 +89,7 @@ export function isCouncilCacheFresh(t: number, now: number = Date.now()): boolea
 export function buildCouncilSystemPrompt(personaIds: PersonaId[]): string {
   const voices = personaIds.map((id) => {
     const persona = personaById(id);
-    return `- ${persona.name} (${persona.tagline}): ${persona.philosophy}`;
+    return `- ${persona.name} (${persona.tagline}): ${persona.philosophy}\n${buildAnchorBlock(id)}`;
   });
 
   return [
@@ -99,6 +100,8 @@ export function buildCouncilSystemPrompt(personaIds: PersonaId[]): string {
     ...voices,
     '',
     'Rules you must never break:',
+    `- ${DEAD_PERSONA_LAW}`,
+    `- ${CITATION_CONTRACT}`,
     '- Describe only what the snapshot states. Do not add prices, news, events or numbers from outside it.',
     '- No direction, no forecast, no target, no action. Do not say what will happen, and do not say what the reader should do.',
     '- Do not name anything as worth acquiring or worth disposing of, and do not rank assets as better or worse.',
@@ -144,11 +147,15 @@ export function initialsOf(name: string): string {
 }
 
 function toNote(persona: Persona, text: string): CouncilNote {
+  const guarded = enforceNoDirective(text).text;
+  const { citations, sourceLabel } = citationChipsFor(persona.id, guarded);
   return {
     by: persona.name,
     org: 'Council',
     initials: initialsOf(persona.name),
-    text: enforceNoDirective(text).text,
+    text: guarded,
+    citations,
+    sourceLabel,
   };
 }
 
