@@ -22,7 +22,7 @@
  *   the harvest, so no commission number ships. The row says so instead.
  */
 
-export type FeeRowId = 'rahnuma' | 'pro-seat' | 'india-tier' | 'brokerage';
+export type FeeRowId = 'rahnuma' | 'pro-seat' | 'india-tier' | 'brokerage' | 'chase-nafa';
 
 export interface FeeRow {
   id: FeeRowId;
@@ -39,6 +39,7 @@ export interface FeeRow {
   reported?: boolean;
 }
 
+export const COST_DATED = '2026-12-10';
 export const COST_HEADER = 'WHAT WE COST';
 export const COST_SUBHEAD = 'Every number is public, sourced and dated.';
 export const COST_FOOTER =
@@ -72,9 +73,16 @@ export const FEE_ROWS: FeeRow[] = [
   },
   {
     id: 'brokerage',
-    label: 'Brokerage and account fees',
-    price: 'varies by broker',
-    note: "Brokerage fees apply wherever you trade — that is your broker's page, not ours.",
-    source: 'Not verified in this build, so no commission number ships.',
+    label: 'Brokerage commission',
+    price: '0.15% – 2.5% per side',
+    note: 'The PSX-prescribed range. The floor is 0.15% or 3 paisa per share, whichever is higher. Nafa says most brokers charge 0.15%–0.50%.',
+    source: 'PSX Regulations, Annexure-III, updated 2026-09-23; opened 2026-12-10. Nafa App Store listing, checked 2026-12-10.',
+  },
+  {
+    id: 'chase-nafa',
+    label: 'Chase Securities via Nafa',
+    price: '0.15% per side',
+    note: 'Rs 1,000 minimum, no minimum balance, no account fee, funded by Raast. Nafa calls 0.15% the floor of the band PSX permits.',
+    source: 'Nafa App Store listing, checked 2026-12-10.',
   },
 ];

@@ -144,6 +144,17 @@ export function anchorYearsFor(personaId: PersonaId): number[] {
     .filter((year): year is number => typeof year === 'number');
 }
 
+/** Every distinct dated anchor year across the council, ascending. */
+export function allAnchorYears(): number[] {
+  const years = new Set<number>();
+  for (const anchors of Object.values(PERSONA_SOURCES)) {
+    for (const anchor of anchors) {
+      if (anchor.year !== null) years.add(anchor.year);
+    }
+  }
+  return [...years].sort((a, b) => a - b);
+}
+
 /** Anchors whose principle is named in the text — the ones a citation belongs to. */
 export function anchorsCitedIn(personaId: PersonaId, text: string): PersonaSourceAnchor[] {
   const lower = text.toLowerCase();

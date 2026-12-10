@@ -11,13 +11,14 @@ function row(id: string) {
   return FEE_ROWS.find((entry) => entry.id === id);
 }
 
-test('fee grid: the grid ships four rows and the Rahnuma row is PKR 0', () => {
-  assert.equal(FEE_ROWS.length, 4);
+test('fee grid: the grid ships five rows and the Rahnuma row is PKR 0', () => {
+  assert.equal(FEE_ROWS.length, 5);
   assert.deepEqual(FEE_ROWS.map((entry) => entry.id), [
     'rahnuma',
     'pro-seat',
     'india-tier',
     'brokerage',
+    'chase-nafa',
   ]);
 
   const rahnuma = row('rahnuma');
@@ -59,16 +60,46 @@ test('fee grid: every pro row is labelled reported, sourced and dated', () => {
   assert.match(`${india.note} ${india.source}`, /not verified live/i);
 });
 
-test('fee grid: the brokerage row states the honesty line and ships no invented commission', () => {
+test('fee grid: the brokerage row carries the PSX-prescribed band with its source and date', () => {
   const brokerage = row('brokerage');
   assert.ok(brokerage);
-  assert.match(
-    brokerage.note,
-    /brokerage fees apply wherever you trade — that is your broker's page, not ours\./i
-  );
   assert.equal(brokerage.reported, undefined);
-  assert.match(brokerage.source ?? '', /not verified/i);
-  assert.doesNotMatch(brokerage.price, /\d/, 'a commission number was invented');
+  assert.match(brokerage.price, /0\.15%/);
+  assert.match(brokerage.price, /2\.5%/);
+  assert.match(brokerage.source ?? '', /PSX/);
+  assert.match(brokerage.source ?? '', /2026-09-23/);
+  assert.match(brokerage.source ?? '', /2026-12-10/);
+  assert.match(brokerage.note, /floor/i);
+});
+
+test('fee grid: a market figure carries digits only when the row names a source and a year', () => {
+  // The Rahnuma row is the app's own price, so it is exempt from the market
+  // rule and may state PKR 0 without a dated source.
+  for (const entry of FEE_ROWS) {
+    if (entry.id === 'rahnuma') continue;
+    if (!/\d/.test(entry.price)) continue;
+    assert.ok(
+      entry.source && entry.source.trim().length > 0,
+      `${entry.id} shows a number in its price but names no source`
+    );
+    assert.match(
+      entry.source ?? '',
+      /\b(19|20)\d{2}\b/,
+      `${entry.id} shows a number but its source carries no four-digit year`
+    );
+  }
+});
+
+test('fee grid: the Chase Securities via Nafa row ships the 0.15% floor with source and date', () => {
+  const chase = row('chase-nafa');
+  assert.ok(chase);
+  assert.equal(chase.reported, undefined);
+  assert.match(chase.price, /0\.15%/);
+  assert.match(chase.note, /Rs 1,000/);
+  assert.match(chase.note, /no account fee/i);
+  assert.match(chase.note, /Raast/);
+  assert.match(chase.source ?? '', /Nafa/);
+  assert.match(chase.source ?? '', /2026-12-10/);
 });
 
 test('fee grid: no provider recommendation and no ranking language anywhere in the grid', () => {

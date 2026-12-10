@@ -62,6 +62,26 @@ export default function DashboardScreen() {
   const portfolioCost = holdings.reduce((sum, h) => sum + h.avg_buy_price * h.quantity, 0);
   const portfolioGain = portfolioValue - portfolioCost;
   const portfolioGainPct = portfolioCost > 0 ? (portfolioGain / portfolioCost) * 100 : 0;
+
+  // Facts that exist in this schema: largest holding, top-five share, and the
+  // unrealized portfolio-vs-cost figure. All computed locally from the ledger.
+  const holdingValue = (h: Holding) => (h.current_price ?? h.avg_buy_price) * h.quantity;
+  const largestHolding = holdings.reduce<Holding | null>((best, h) => {
+    if (!best) return h;
+    return holdingValue(h) > holdingValue(best) ? h : best;
+  }, null);
+  const largestPct = portfolioValue > 0 && largestHolding
+    ? (holdingValue(largestHolding) / portfolioValue) * 100
+    : 0;
+  const topFivePct = portfolioValue > 0
+    ? (holdings
+        .map(holdingValue)
+        .sort((a, b) => b - a)
+        .slice(0, 5)
+        .reduce((sum, v) => sum + v, 0) /
+        portfolioValue) *
+      100
+    : 0;
   const importedAssetsValue = assets.reduce((sum, a) => sum + (a.amount_pkr || 0), 0);
   // First-run means no ledger of any kind yet: no holdings and no imported rows.
   const isFirstRun = holdings.length === 0 && assets.length === 0;
@@ -120,6 +140,26 @@ export default function DashboardScreen() {
           style={[styles.entryBtn, styles.entryBtnSpaced]}
         />
       </View>
+
+      {holdings.length > 0 && (
+        <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.navigate('Briefing')}>
+          <Card>
+            <Text style={typography.sectionTitle}>Today's facts</Text>
+            {largestHolding && (
+              <Text style={typography.bodyStrong}>
+                {largestHolding.ticker} · {largestPct.toFixed(1)}% of portfolio
+              </Text>
+            )}
+            <Text style={typography.body}>Top five · {topFivePct.toFixed(1)}% of portfolio</Text>
+            <Text style={[typography.bodyStrong, { color: portfolioGain >= 0 ? colors.success : colors.danger }]}>
+              {portfolioGain >= 0 ? '+' : ''}{formatPKR(portfolioGain)} unrealized, from your ledger
+            </Text>
+            <Text style={typography.caption}>
+              From your ledger · {now.toLocaleDateString('en-PK', { year: 'numeric', month: 'short', day: 'numeric' })}
+            </Text>
+          </Card>
+        </TouchableOpacity>
+      )}
 
       {isFirstRun && (
         <Card>

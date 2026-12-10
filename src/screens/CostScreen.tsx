@@ -9,6 +9,7 @@
 import React from 'react';
 import { View, Text, ScrollView, StyleSheet, Platform } from 'react-native';
 import {
+  COST_DATED,
   COST_HEADER,
   COST_SUBHEAD,
   COST_FOOTER,
@@ -29,7 +30,7 @@ export default function CostScreen() {
         <View style={styles.head}>
           <Text style={styles.headTitle}>{COST_HEADER}</Text>
           <View style={styles.dateChip}>
-            <Text style={styles.dateText}>DATED 2026-11-04</Text>
+            <Text style={styles.dateText}>DATED {COST_DATED}</Text>
           </View>
         </View>
         <Text style={styles.subhead}>{COST_SUBHEAD}</Text>

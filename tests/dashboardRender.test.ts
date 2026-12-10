@@ -202,6 +202,41 @@ test('Dashboard, first-run card: shown when there are no holdings and no importe
   );
 });
 
+test("Dashboard, today's facts: largest-holding share and unrealized gain come from the ledger", async () => {
+  resetModules();
+  const db = loadDb();
+  // OGDC: 100 × 250 = 25,000 (cost 20,000). HBL: 100 × 150 = 15,000 (cost
+  // 10,000). Portfolio 40,000 vs cost 30,000 → +10,000; OGDC is 62.5%.
+  await db.addHolding({
+    ticker: 'OGDC',
+    quantity: 100,
+    avg_buy_price: 200,
+    current_price: 250,
+    last_fetched: null,
+    purchase_date: null,
+  });
+  await db.addHolding({
+    ticker: 'HBL',
+    quantity: 100,
+    avg_buy_price: 100,
+    current_price: 150,
+    last_fetched: null,
+    purchase_date: null,
+  });
+
+  const renderer = renderScreen(DASHBOARD);
+  await flush(renderer);
+  const strings = renderedText(renderer);
+
+  assert.ok(strings.includes("Today's facts"), "the facts card is rendered");
+  assert.ok(strings.includes('OGDC'), 'the largest holding names its ticker');
+  assert.ok(strings.includes('62.5'), 'the largest holding shows its share of the portfolio');
+  assert.ok(
+    strings.includes('Rs. 10,000') && strings.includes(' unrealized, from your ledger'),
+    'the portfolio-vs-cost rupee figure is shown as unrealized from the ledger'
+  );
+});
+
 test('Dashboard, first-run card: absent once a holding exists', async () => {
   resetModules();
   const db = loadDb();

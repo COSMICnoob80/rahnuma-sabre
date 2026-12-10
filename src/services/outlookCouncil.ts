@@ -11,7 +11,7 @@ import type { InstrumentQuote } from './globalMarkets';
 import { formatChangePct, formatOutlookNumber, freshnessChip } from './globalMarkets.ts';
 import { CITATION_CONTRACT, DEAD_PERSONA_LAW, buildAnchorBlock, enforceNoDirective, personaById } from './personaService.ts';
 import type { Persona, PersonaId } from './personaService';
-import { citationChipsFor } from '../data/personaSources';
+import { citationChipsFor } from '../data/personaSources.ts';
 import type { AskOptions, AskResult } from './llmService';
 import type { ProviderId } from './providers';
 import type { CouncilNote } from '../utils/outlookText';

@@ -1,4 +1,4 @@
-import { allAnchorYears, anchorsFor, anchorsCitedIn, hasPrimarySources } from '../data/personaSources';
+import { allAnchorYears, anchorsFor, anchorsCitedIn, hasPrimarySources } from '../data/personaSources.ts';
 
 export type PersonaId =
   | 'rahnuma_default'
