@@ -18,8 +18,11 @@
  * - India family advisory tier: fixed ₹151,000 / year, or up to 2.5% of assets.
  *   Reported in the published intro of Bloomberg's India Where-to-Invest
  *   special, Oct 2026. REPORTED only — this build did not verify it live.
- * - Brokerage commissions vary by broker in Pakistan and were NOT verified in
- *   the harvest, so no commission number ships. The row says so instead.
+ * - Brokerage commission: the PSX-prescribed range was verified 2026-12-10
+ *   against PSX Regulations Annexure-III (updated 2026-09-23): floor 3 paisa
+ *   per share or 0.15%, whichever is higher, ceiling 2.5%. The Nafa App Store
+ *   listing (checked 2026-12-10) states 0.15% per trade and that most brokers
+ *   charge 0.15%-0.50%.
  */
 
 export type FeeRowId = 'rahnuma' | 'pro-seat' | 'india-tier' | 'brokerage' | 'chase-nafa';
