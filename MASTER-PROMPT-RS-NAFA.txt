@@ -1,0 +1,40 @@
+MASTER PROMPT: RAHNUMA SABRE, RECORDS LAYER, ONE SESSION
+For a fresh coding session in /home/cosmicnoob80/rahnuma-sabre
+
+Read these in order, then work only from the repo: MASTER-PROMPT-RS-FRESH.md, docs/state/spine.md, .handoff/STATE.md, docs/SIGINT-NAFA-2026-12.md.
+
+WHAT THE PRODUCT IS
+
+Offline-first Android app for Pakistani retail investors on PSX. React Native / Expo, TypeScript, SQLite on device, no backend, no login. It is the record-keeping and cost layer: what you own, what it cost you in fees and tax, what it really returned across brokers and years. It never places an order, never recommends one.
+
+Positioning was settled on 8 December. Do not re-open it. Rahnuma is the receipt, not the broker. It works whichever broker you use, so it does not need thousands of traders to exist. It needs a few hundred people who want to know what they own.
+
+HARD CONSTRAINTS
+
+1. Command Code is the only coding driver. Run work headless with cwd /home/cosmicnoob80/rahnuma-sabre and command-code -p "<brief>" --yolo, after export NVM_DIR=~/.nvm and source ~/.nvm/nvm.sh in the same shell.
+2. No new dependencies. No new screen. No redesign. No APK, no release, no demo video in this session.
+3. Every number printed on screen carries a source and a date, or it does not ship.
+4. Never delete a guard to make a test pass. Strengthen the guard so it demands more evidence.
+
+THE THREE MOVES, IN THIS ORDER
+
+Move 1. PSX commission band in the costs screen.
+src/data/feeGrid.ts has a brokerage row whose note says fees vary and that no commission number ships. Print the PSX per-side band 0.15% to 0.50% beside that row, with source and date, and name 0.15% as the floor of the band. The source must be a page opened in this session: the PSX fee or commission schedule, or nafa.com.pk for the 0.15% floor. tests/costScreen.test.ts line 71 currently fails any digit in that row on purpose. Keep that intent: replace the blanket ban with a rule that a digit is allowed only when the row names a source and a date. Ship no figure you could not open this session.
+
+Move 2. Chase Securities and Nafa into the same grid.
+One row: Chase Securities via Nafa, 0.15% per side, account minimum Rs 1,000, no account fee, Raast funding. Print the PSX band beside it. No ranking, no recommendation, no ordering by desirability. Source nafa.com.pk, checked this session.
+
+Move 3. Panic-day briefing on the home surface.
+Briefing is a Stack screen and DashboardScreen line 112 only links to it. Promote the content, not the link. The dashboard card shows three numbers computed locally with no network call: drawdown from portfolio peak in rupees, largest holding as a share of the portfolio, total commission paid across imported statements. One tap through to Briefing. Do not add a tab. Do not write advice. No buy, no sell, no hold.
+
+DONE MEANS
+
+npm test green, TypeScript strict clean, and git diff touching only src/data/feeGrid.ts, tests/costScreen.test.ts, src/screens/DashboardScreen.tsx and any new data constant. Report in three lines, built, sent, blocked. Then stop. Nothing else this session.
+
+THE SEND OUTRANKS ALL THREE
+
+The r/FIREPakistan beta post has been on disk since 22 November and unsent. If the three moves finish early, do not start a fourth. Draft the post as plain sentences with no markdown, name one recipient, and hand it over ready to paste.
+
+THE ONE QUESTION
+
+Who is the named person who will install this and tell you it helped. If nobody, the next task is finding that person, not building anything.
