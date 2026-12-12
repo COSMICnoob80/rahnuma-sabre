@@ -1,0 +1,63 @@
+name: Android preview APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Accept licenses and install the SDK used by the project
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+
+      - name: Install JavaScript dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build the release APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Upload the APK as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rahnuma-sabre-preview-apk
+          path: android/app/build/outputs/apk/release/*.apk
+
+      - name: Publish a prerelease with the APK attached
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: records-preview
+          name: Records preview - latest master
+          prerelease: true
+          body: |
+            Debug-signed preview build from the latest master. It is not a production release.
+
+            Uninstall any older Rahnuma build before installing this one, because this preview is signed with a different key.
+
+            The app is offline-first. Add your own Groq or Gemini key in Settings for the advisory council. Live market feeds need a phone; the web preview cannot make cross-origin requests.
+          files: android/app/build/outputs/apk/release/*.apk
