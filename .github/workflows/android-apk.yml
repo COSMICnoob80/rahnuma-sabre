@@ -33,7 +33,7 @@ jobs:
             SDKMANAGER="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
           fi
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0" >/dev/null
 
       - name: Install JavaScript dependencies
         run: npm ci --no-audit --no-fund
@@ -46,6 +46,8 @@ jobs:
           ./gradlew assembleRelease --no-daemon --stacktrace > /tmp/gradle.log 2>&1
           RC=$?
           if [ $RC -ne 0 ]; then
+            ERR=$(grep -m1 -E "FAILURE:|What went wrong|error:|Could not" /tmp/gradle.log | tr '\n' ' ' | cut -c1-280)
+            echo "::error title=Gradle failure::$ERR"
             echo '### Gradle failure (last 150 lines)' >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             tail -n 150 /tmp/gradle.log >> "$GITHUB_STEP_SUMMARY"
