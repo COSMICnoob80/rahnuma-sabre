@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Linking } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Linking, Platform } from 'react-native';
 import {
   RULEBOOK_ENTRIES,
   RULEBOOK_HEADER,
@@ -34,7 +34,7 @@ export default function RulebookScreen() {
     if (checking) return;
     setChecking(true);
     try {
-      const result = await checkSources(RULEBOOK_ENTRIES);
+      const result = await checkSources(RULEBOOK_ENTRIES, undefined, { platform: Platform.OS });
       setWebBlocked(result.webBlocked);
       setRows(result.webBlocked ? null : result.rows);
     } finally {
