@@ -6,6 +6,7 @@
 // only the network edge stubbed.
 
 import { renderScreen, renderedText, loadDb, resetModules, flush } from './aux/renderHarness.mjs';
+import { XRAY_HEADER } from '../src/utils/portfolioXray.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -55,6 +56,26 @@ test('Portfolio, unpriced ETF: no gap line is drawn against the buy price', asyn
   assert.ok(!strings.some((s) => s.includes('price 15.00')), 'a buy price is never labelled price');
   assert.ok(!strings.some((s) => s.includes('-17.9%')), 'the audit reproduction number never renders');
   assert.ok(!strings.includes('NAV unavailable'), 'the NAV itself is available');
+});
+
+test('Portfolio, seeded holding: the X-ray is open and offers Hide', async () => {
+  resetModules();
+  const db = loadDb();
+  await db.addHolding({
+    ticker: 'OGDC',
+    quantity: 100,
+    avg_buy_price: 100,
+    current_price: null,
+    last_fetched: null,
+    purchase_date: null,
+  });
+
+  const renderer = await settle(renderScreen(PORTFOLIO));
+  const strings = renderedText(renderer);
+
+  assert.ok(strings.includes(XRAY_HEADER), 'the harvested X-ray header is visible');
+  assert.ok(strings.includes('Hide'), 'the Hide control is still present');
+  assert.ok(strings.includes('Top five share'), 'the harvested composition rows are visible');
 });
 
 test('Portfolio, priced ETF: the gap line still appears when NAV and price both exist', async () => {

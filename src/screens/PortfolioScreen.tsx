@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, RefreshControl, Platform
 } from 'react-native';
@@ -6,7 +6,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { getHoldings, addHolding, deleteHolding } from '../database/db';
 import { Holding } from '../types';
 import { formatPKR } from '../utils/calculators';
-import { refreshAllPrices, priceFreshness } from '../services/psxService';
+import { refreshAllPrices, fetchLatestPrice, priceFreshness } from '../services/psxService';
+import type { LatestPriceQuote } from '../services/psxService';
 import { findSymbol, searchSymbols } from '../services/psxSymbols';
 import type { PsxSymbol } from '../services/psxSymbols';
 import { fetchEtfNavMap, buildEtfNavLine, NAV_UNAVAILABLE, NAV_GAP_CAPTION } from '../services/navService';
@@ -17,6 +18,7 @@ import { spacing, radius } from '../theme/spacing';
 import { typography } from '../theme/typography';
 import { Card, Button, Input, EmptyState, LoadingState } from '../components';
 import { fonts } from '../utils/fonts';
+import { BUY_PRICE_LABEL, USE_LATEST_LABEL, LATEST_UNAVAILABLE, buildLatestPriceLine } from '../utils/latestPriceLine';
 
 function getSector(ticker: string): string {
   return findSymbol(ticker)?.sector ?? 'Other';
@@ -34,9 +36,12 @@ export default function PortfolioScreen() {
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [tickerOpen, setTickerOpen] = useState(false);
-  const [showXray, setShowXray] = useState(false);
+  const [showXray, setShowXray] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [etfNav, setEtfNav] = useState<Record<string, EtfNavQuote>>({});
+  const [latestQuote, setLatestQuote] = useState<LatestPriceQuote | null>(null);
+  const [latestState, setLatestState] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle');
+  const latestRequest = useRef(0);
 
   const load = useCallback(async () => {
     const rows = await getHoldings();
@@ -57,15 +62,25 @@ export default function PortfolioScreen() {
   const matches = tickerOpen ? searchSymbols(ticker, 6) : [];
 
   const handleTickerChange = (value: string) => {
+    latestRequest.current += 1;
+    setLatestQuote(null);
+    setLatestState('idle');
     setTicker(value);
     setTickerOpen(value.trim().length > 0);
     setErrors((prev) => ({ ...prev, ticker: '' }));
   };
 
-  const selectSymbol = (row: PsxSymbol) => {
+  const selectSymbol = async (row: PsxSymbol) => {
+    const request = ++latestRequest.current;
     setTicker(row.symbol);
     setTickerOpen(false);
     setErrors((prev) => ({ ...prev, ticker: '' }));
+    setLatestQuote(null);
+    setLatestState('loading');
+    const quote = await fetchLatestPrice(row.symbol);
+    if (request !== latestRequest.current) return;
+    setLatestQuote(quote);
+    setLatestState(quote ? 'ready' : 'failed');
   };
 
   const clearError = (field: string) => {
@@ -104,6 +119,9 @@ export default function PortfolioScreen() {
       last_fetched: null,
       purchase_date: purchaseDate || null,
     });
+    latestRequest.current += 1;
+    setLatestQuote(null);
+    setLatestState('idle');
     setTicker('');
     setQuantity('');
     setPrice('');
@@ -240,6 +258,26 @@ export default function PortfolioScreen() {
               </View>
             )}
             {!!errors.ticker && <Text style={styles.errorText}>{errors.ticker}</Text>}
+            {latestState === 'loading' && (
+              <Text style={typography.small}>Fetching latest price…</Text>
+            )}
+            {latestState === 'ready' && latestQuote && (
+              <View style={styles.latestBlock}>
+                <Text style={typography.small}>
+                  {buildLatestPriceLine(latestQuote.price, latestQuote.source, latestQuote.fetchedAt)}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setPrice(latestQuote.price.toFixed(2))}
+                  accessibilityRole="button"
+                  accessibilityLabel={USE_LATEST_LABEL}
+                >
+                  <Text style={styles.addBtn}>{USE_LATEST_LABEL}</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            {latestState === 'failed' && (
+              <Text style={[typography.small, styles.latestFailure]}>{LATEST_UNAVAILABLE}</Text>
+            )}
             <Input
               placeholder="Quantity"
               value={quantity}
@@ -248,6 +286,7 @@ export default function PortfolioScreen() {
             />
             {!!errors.quantity && <Text style={styles.errorText}>{errors.quantity}</Text>}
             <Input
+              label={BUY_PRICE_LABEL}
               placeholder="Avg Buy Price (PKR)"
               value={price}
               onChangeText={(value) => { setPrice(value); clearError('price'); }}
@@ -419,6 +458,8 @@ const styles = StyleSheet.create({
   },
   sectorChipText: { color: colors.textSecondary, fontSize: 10, fontFamily: fonts.bold },
   errorText: { color: colors.danger, fontSize: 12, fontFamily: fonts.regular, marginTop: -spacing.xs, marginBottom: spacing.sm },
+  latestBlock: { marginBottom: spacing.sm },
+  latestFailure: { color: colors.textSecondary, marginBottom: spacing.sm },
   freshnessLabel: { color: colors.success, fontSize: 10, marginTop: 3, fontFamily: fonts.regular },
   freshnessStale: { color: colors.warning },
   // ETF NAV vs price. Mono, small, signed. The ± is tinted with neutral info /

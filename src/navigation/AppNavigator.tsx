@@ -11,6 +11,7 @@ import PortfolioScreen from '../screens/PortfolioScreen';
 import CommandCenterScreen from '../screens/CommandCenterScreen';
 import DirectoryScreen from '../screens/DirectoryScreen';
 import CostScreen from '../screens/CostScreen';
+import RulebookScreen from '../screens/RulebookScreen';
 import BudgetScreen from '../screens/BudgetScreen';
 import CalculatorsScreen from '../screens/CalculatorsScreen';
 import AdvisoryScreen from '../screens/AdvisoryScreen';
@@ -183,6 +184,11 @@ export default function AppNavigator() {
             options={{ title: 'Advisory directory' }}
           />
           <Stack.Screen name="Costs" component={CostScreen} options={{ title: 'Costs' }} />
+          <Stack.Screen
+            name="Rulebook"
+            component={RulebookScreen}
+            options={{ title: 'Rulebook' }}
+          />
           <Stack.Screen
             name="Calculators"
             component={CalculatorsScreen}

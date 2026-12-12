@@ -18,6 +18,11 @@ const ENTRIES = [
     blurb: 'What this app costs, and what the alternatives charge, with sources.',
   },
   {
+    route: 'Rulebook',
+    label: 'Rulebook',
+    blurb: 'The rules behind every number, their sources, and when they last changed.',
+  },
+  {
     route: 'Calculators',
     label: 'Calculators',
     blurb: 'CGT, SIP, asset ROI, PKR devaluation and FIRE.',

@@ -9,29 +9,72 @@ const YAHOO_HOSTS = [
   'https://query2.finance.yahoo.com/v8/finance/chart',
 ];
 const CACHE_TTL_MS = 15 * 60 * 1000;
+const LATEST_PRICE_TIMEOUT_MS = 8_000;
+const YAHOO_SOURCE = 'Yahoo Finance (.KAR)';
+const DPS_SOURCE = 'PSX DPS company page';
 
-async function fetchPriceFromHost(host: string, ticker: string): Promise<number | null> {
+export interface LatestPriceQuote {
+  price: number;
+  source: string;
+  fetchedAt: string;
+}
+
+async function fetchPriceFromHost(
+  host: string,
+  ticker: string,
+  signal?: AbortSignal
+): Promise<LatestPriceQuote | null> {
   try {
-    const response = await fetch(`${host}/${ticker}.KAR?interval=1d&range=1d`);
+    const response = await fetch(`${host}/${ticker}.KAR?interval=1d&range=1d`, { signal });
     if (!response.ok) return null;
     const data = await response.json();
     const meta = data?.chart?.result?.[0]?.meta;
-    if (meta?.regularMarketPrice) return meta.regularMarketPrice;
     const close = data?.chart?.result?.[0]?.['indicators']?.quote?.[0]?.close?.[0];
-    return typeof close === 'number' ? close : null;
+    const price = meta?.regularMarketPrice ?? (typeof close === 'number' ? close : null);
+    if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return null;
+    return { price, source: YAHOO_SOURCE, fetchedAt: new Date().toISOString() };
   } catch {
     return null;
   }
 }
 
-async function fetchPrice(ticker: string): Promise<number | null> {
+async function fetchPriceWithSource(
+  ticker: string,
+  signal?: AbortSignal
+): Promise<LatestPriceQuote | null> {
   for (const host of YAHOO_HOSTS) {
-    const price = await fetchPriceFromHost(host, ticker);
-    if (price !== null) return price;
+    const quote = await fetchPriceFromHost(host, ticker, signal);
+    if (quote) return quote;
   }
   // Yahoo 429s whole host families for some networks; PSX's own server-rendered
   // company page is the verified second path (probed 2026-10-25).
-  return fetchDpsCompanyPrice(ticker);
+  const price = await fetchDpsCompanyPrice(ticker);
+  if (price === null || !Number.isFinite(price) || price <= 0) return null;
+  return { price, source: DPS_SOURCE, fetchedAt: new Date().toISOString() };
+}
+
+async function fetchPrice(ticker: string): Promise<number | null> {
+  return (await fetchPriceWithSource(ticker))?.price ?? null;
+}
+
+// Informational only: the buy price stays user-entered, so a stalled quote must
+// never hold the Add Holding form. Abort where possible and bound the whole call.
+export async function fetchLatestPrice(
+  ticker: string,
+  timeoutMs = LATEST_PRICE_TIMEOUT_MS
+): Promise<LatestPriceQuote | null> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => { controller.abort(); resolve(null); }, timeoutMs);
+  });
+  try {
+    return await Promise.race([fetchPriceWithSource(ticker, controller.signal), timeout]);
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export interface RefreshResult {
