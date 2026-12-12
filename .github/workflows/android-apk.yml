@@ -26,6 +26,8 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - uses: gradle/actions/setup-gradle@v4
+
       - name: Accept licenses and install the SDK used by the project
         run: |
           SDKMANAGER="$(command -v sdkmanager || true)"
@@ -46,7 +48,7 @@ jobs:
           ./gradlew assembleRelease --no-daemon --stacktrace > /tmp/gradle.log 2>&1
           RC=$?
           if [ $RC -ne 0 ]; then
-            ERR=$(grep -m1 -E "FAILURE:|What went wrong|error:|Could not" /tmp/gradle.log | tr '\n' ' ' | cut -c1-280)
+            ERR=$(grep -A 25 -m1 "FAILURE:" /tmp/gradle.log | tr '\n' ' ' | cut -c1-900)
             echo "::error title=Gradle failure::$ERR"
             echo '### Gradle failure (last 150 lines)' >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
