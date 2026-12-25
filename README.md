@@ -92,7 +92,7 @@ Without any key, the dashboard, portfolio, budget, briefing and every calculator
 only the advisory chat is unavailable.
 
 ```bash
-npm test           # 291 tests incl. real Dashboard and Portfolio renders (Node's built-in runner)
+npm test           # 294 tests incl. real Dashboard and Portfolio renders (Node's built-in runner)
 npm run ts:check   # strict TypeScript, clean
 npx expo export --platform android   # verify a production JS bundle builds
 ```
