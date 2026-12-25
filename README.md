@@ -18,7 +18,7 @@ Rahnuma is a **Personal Financial Intelligence Agent** for Pakistani investors. 
 - 🌅 **Panic Day Briefing** — A dedicated screen (`Morning briefing` on the dashboard) that restates your own facts on a bad market morning: the live quote with freshness, what your budget says you can invest this month, the arithmetic of a fixed monthly purchase in a falling market, and your consistency streak. **No predictions, no direction calls.**
 - 🔒 **PIN lock** — SecureStore-backed, with attempt throttling
 - 💾 **Data export** — Everything as JSON
-- 📴 **Offline-first** — Your ledger lives in on-device SQLite. No account, no sync, no server.
+- 📴 **Offline-first** — Your ledger lives in on-device SQLite. No account, no sync, no server. AI features send data only when you use them (see Privacy, precisely).
 
 ## What Rahnuma Does NOT Do
 
@@ -96,6 +96,12 @@ npm test           # 291 tests incl. real Dashboard and Portfolio renders (Node'
 npm run ts:check   # strict TypeScript, clean
 npx expo export --platform android   # verify a production JS bundle builds
 ```
+
+---
+
+## Privacy, precisely
+
+Your ledger stays on your phone. When you use the Advisory chat, the app sends your holdings, this month's budget and your question to the AI provider you chose (Groq, Gemini or OpenRouter). The Market outlook council sends only public market prices. Without a key both features are off and everything else works offline. The source watch fetches public rulebook pages only.
 
 ---
 

@@ -30,6 +30,7 @@ import { spacing, radius } from '../theme/spacing';
 import { typography } from '../theme/typography';
 import { Button, Card, Chip, LoadingState } from '../components';
 import { fonts } from '../utils/fonts';
+import { OUTLOOK_DISCLOSURE } from '../data/privacyCopy';
 
 const MONO_FONT = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
 
@@ -292,6 +293,8 @@ export default function OutlookScreen() {
               <Text style={styles.placeholderText}>{noteView.placeholder}</Text>
             </View>
           ) : null}
+
+          <Text style={styles.councilProvider}>{OUTLOOK_DISCLOSURE}</Text>
 
           <View style={styles.horizon}>
             {HORIZON_CHIPS.map((chip) => (

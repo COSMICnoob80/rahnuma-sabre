@@ -19,6 +19,7 @@ import { colors } from '../theme/colors';
 import { spacing, radius } from '../theme/spacing';
 import { Chip } from '../components';
 import { EMBEDDED_KEY_CHIP_LABEL, getEmbeddedGroqKey } from '../services/advisoryKey';
+import { ADVISORY_DISCLOSURE } from '../data/privacyCopy';
 import { fonts } from '../utils/fonts';
 
 const GREETING =
@@ -214,6 +215,7 @@ export default function AdvisoryScreen() {
               ? 'Auto picks the best-suited voice for each question.'
               : personaById(selectedPersona).tagline}
         </Text>
+        <Text style={styles.controlsHint}>{ADVISORY_DISCLOSURE}</Text>
       </View>
 
       <FlatList
