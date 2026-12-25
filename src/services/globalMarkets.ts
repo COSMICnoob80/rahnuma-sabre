@@ -50,7 +50,8 @@ const YAHOO_HOSTS = [
 ];
 const BROWSER_UA =
   'Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
-const REQUEST_TIMEOUT_MS = 8_000;
+export const REQUEST_TIMEOUT_MS = 4_000;
+export const OUTLOOK_TOTAL_TIMEOUT_MS = 8_000;
 const YAHOO_SOURCE = 'Yahoo Finance chart';
 const STOOQ_SOURCE = 'Stooq CSV';
 const STOOQ_BASE = 'https://stooq.com/q/l/';
@@ -295,6 +296,23 @@ export function buildDegradedQuote(
   };
 }
 
+export function raceWithTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), timeoutMs);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
+}
+
+export async function firstNonNull<T>(
+  attempts: Array<() => Promise<T | null>>
+): Promise<T | null> {
+  const settled = await Promise.all(attempts.map((attempt) => attempt().catch(() => null)));
+  return settled.find((value) => value !== null) ?? null;
+}
+
 async function fetchWithTimeout(url: string, headers: Record<string, string>): Promise<Response | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -308,17 +326,17 @@ async function fetchWithTimeout(url: string, headers: Record<string, string>): P
 }
 
 async function fetchYahooQuote(sourceSymbol: string): Promise<ParsedMarketQuote | null> {
-  for (const host of YAHOO_HOSTS) {
-    const response = await fetchWithTimeout(yahooChartUrl(host, sourceSymbol), {
-      'User-Agent': BROWSER_UA,
-      Accept: 'application/json,text/plain,*/*',
-    });
-    if (!response || !response.ok) continue;
-    const data = await response.json().catch(() => null);
-    const parsed = parseYahooChart(data);
-    if (parsed) return parsed;
-  }
-  return null;
+  return firstNonNull(
+    YAHOO_HOSTS.map((host) => async () => {
+      const response = await fetchWithTimeout(yahooChartUrl(host, sourceSymbol), {
+        'User-Agent': BROWSER_UA,
+        Accept: 'application/json,text/plain,*/*',
+      });
+      if (!response || !response.ok) return null;
+      const data = await response.json().catch(() => null);
+      return parseYahooChart(data);
+    })
+  );
 }
 
 // Candidate stooq symbols per Yahoo ticker. Each is validated by a live parse
@@ -399,17 +417,20 @@ async function fetchNationalYahooQuote(): Promise<NationalProviderResult | null>
     return parsed ? { quote: parsed, source: `${YAHOO_SOURCE} (${symbol})` } : null;
   }
 
-  for (const suffix of NATIONAL_YAHOO_SUFFIXES) {
-    if (nationalYahooRejected.has(suffix)) continue;
-    const symbol = `${NATIONAL_YAHOO_CODE}${suffix}`;
-    const parsed = await fetchYahooQuote(symbol);
-    if (parsed) {
+  const probed = NATIONAL_YAHOO_SUFFIXES.filter((suffix) => !nationalYahooRejected.has(suffix));
+  const result = await firstNonNull(
+    probed.map((suffix) => async () => {
+      const symbol = `${NATIONAL_YAHOO_CODE}${suffix}`;
+      const parsed = await fetchYahooQuote(symbol);
+      if (!parsed) return null;
       nationalYahooSuffix = suffix;
       return { quote: parsed, source: `${YAHOO_SOURCE} (${symbol})` };
-    }
-    nationalYahooRejected.add(suffix);
+    })
+  );
+  if (!result) {
+    probed.forEach((suffix) => nationalYahooRejected.add(suffix));
   }
-  return null;
+  return result;
 }
 
 export type NationalProviderId = 'psx_dps_indices' | 'yahoo_national_suffix' | 'cache';
@@ -436,11 +457,7 @@ export const NATIONAL_PROVIDER_LADDER: NationalProviderId[] = [
 ];
 
 async function fetchNationalQuote(): Promise<NationalProviderResult | null> {
-  for (const provider of NATIONAL_PROVIDERS) {
-    const result = await provider.fetch();
-    if (result) return result;
-  }
-  return null;
+  return firstNonNull(NATIONAL_PROVIDERS.map((provider) => provider.fetch));
 }
 
 async function readCacheEntry(sourceSymbol: string, now: number): Promise<OutlookCacheEntry | null> {
@@ -559,18 +576,19 @@ export async function fetchGlobalPropertyQuote(now: number = Date.now()): Promis
 
 async function fetchOne(spec: OutlookSymbol, now: number): Promise<InstrumentQuote> {
   try {
-    let resolved: NationalProviderResult | null;
-    if (spec.region === 'national') {
-      resolved = await fetchNationalQuote();
-    } else {
-      let parsed = await fetchYahooQuote(spec.sourceSymbol);
-      let source = YAHOO_SOURCE;
-      if (!parsed) {
-        parsed = await fetchStooqQuote(spec.sourceSymbol);
-        source = STOOQ_SOURCE;
-      }
-      resolved = parsed ? { quote: parsed, source } : null;
-    }
+    const resolved =
+      spec.region === 'national'
+        ? await fetchNationalQuote()
+        : await firstNonNull<NationalProviderResult>([
+            async () => {
+              const quote = await fetchYahooQuote(spec.sourceSymbol);
+              return quote ? { quote, source: YAHOO_SOURCE } : null;
+            },
+            async () => {
+              const quote = await fetchStooqQuote(spec.sourceSymbol);
+              return quote ? { quote, source: STOOQ_SOURCE } : null;
+            },
+          ]);
 
     if (resolved) {
       const { quote: parsed, source } = resolved;
@@ -606,9 +624,27 @@ export function outlookDegradedSymbols(quotes: InstrumentQuote[]): string[] {
   return quotes.filter((q) => !q.fresh).map((q) => q.symbol);
 }
 
+export interface OutlookFetchDeps {
+  fetchOne?: (spec: OutlookSymbol, now: number) => Promise<InstrumentQuote>;
+  totalTimeoutMs?: number;
+}
+
 export async function fetchOutlookQuotes(
-  now: number = Date.now()
+  now: number = Date.now(),
+  deps: OutlookFetchDeps = {}
 ): Promise<{ quotes: InstrumentQuote[]; degraded: string[] }> {
-  const quotes = await Promise.all(OUTLOOK_SYMBOLS.map((spec) => fetchOne(spec, now)));
+  const resolveOne = deps.fetchOne ?? fetchOne;
+  const cap = deps.totalTimeoutMs ?? OUTLOOK_TOTAL_TIMEOUT_MS;
+  const quotes = await Promise.all(
+    OUTLOOK_SYMBOLS.map(async (spec) => {
+      const settled = await raceWithTimeout(
+        resolveOne(spec, now).catch(() => null),
+        cap
+      );
+      if (settled) return settled;
+      const cached = await readCacheEntry(spec.sourceSymbol, now);
+      return buildDegradedQuote(spec, cached, now);
+    })
+  );
   return { quotes, degraded: outlookDegradedSymbols(quotes) };
 }

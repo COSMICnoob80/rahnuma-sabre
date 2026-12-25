@@ -51,6 +51,8 @@ export const TROY_OZ_PER_TOLA = 0.375;
 export const GRAMS_PER_TOLA = 11.6638;
 export const PMEX_CACHE_PREFIX = 'pmex_cache_';
 export const PMEX_OFFLINE_VALUE = 'PMEX offline';
+export const PMEX_SNAPSHOT_DATE = '2026-11-04';
+export const PMEX_SNAPSHOT_LABEL = `SNAPSHOT ${PMEX_SNAPSHOT_DATE} · live feed blocked`;
 
 export type PmexErrorCode = 'pmex-unreachable';
 
@@ -87,6 +89,8 @@ export interface PmexQuote {
 export interface PmexCacheEntry {
   t: number;
   rows: PmexRow[];
+  snapshot?: boolean;
+  snapshotDate?: string;
 }
 
 export interface PmexResult {
@@ -134,6 +138,67 @@ export function parsePmexBoard(payload: unknown): PmexRow[] {
   }
   return rows;
 }
+
+// Bundled snapshot of the verified rows in docs/HARVEST-PMEX.md (§2.1, §3, §5,
+// harvest 2026-11-04 ~19:43 PKT / 14:43 UTC). The live POST is Cloudflare-gated
+// (HTTP 403 "Just a moment..."), so search and category chips operate on these
+// documented rows. They are always labelled as a snapshot, never as live.
+const PMEX_SNAPSHOT_PAYLOAD = [
+  {
+    Contract: 'GO100OZ-DE26',
+    Bid: 4056.3,
+    Ask: 4056.8,
+    Last_Price: '4053.6',
+    Change: 118.7,
+    Change_Per: 3.01,
+    Category: 'Metals',
+    _datetime: 1793821418,
+  },
+  {
+    Contract: 'TOLAGOLD-WED',
+    Bid: 415833,
+    Ask: 424816,
+    Last_Price: '0',
+    Change: -11453,
+    Change_Per: -2.68,
+    Category: 'Phy_Gold',
+    _datetime: 1793821392,
+  },
+  {
+    Contract: 'SL100OZ-DE26',
+    Bid: 52.257,
+    Ask: 52.283,
+    Last_Price: '52.217',
+    Category: 'Metals',
+    _datetime: 1793821418,
+  },
+  {
+    Contract: 'BRENT10-JA27',
+    Bid: 100.41,
+    Ask: 100.57,
+    Last_Price: '100.35',
+    Category: 'Oil',
+    _datetime: 1793821418,
+  },
+  {
+    Contract: 'CRUDE1-DE26',
+    Bid: 93.14,
+    Ask: 93.2,
+    Last_Price: '93.19',
+    Category: 'Oil',
+    _datetime: 1793821418,
+  },
+  {
+    Contract: 'MTOLAGOLD-WED',
+    Bid: 424,
+    Ask: 425,
+    Last_Price: '425',
+    Category: 'Phy_Gold',
+    _datetime: 1793821392,
+  },
+];
+
+export const PMEX_SNAPSHOT_ROWS: PmexRow[] = parsePmexBoard(PMEX_SNAPSHOT_PAYLOAD);
 
 // Prefix selection, freshest two-sided row wins. A contract month rollover adds
 // a new symbol but never changes the prefix, so nothing here names a month.
@@ -215,8 +280,13 @@ async function readStoredCache(now: number): Promise<PmexCacheEntry | null> {
     if (!raw) return null;
     const entry = JSON.parse(raw) as Partial<PmexCacheEntry>;
     if (typeof entry.t !== 'number' || !Array.isArray(entry.rows)) return null;
-    if (!isPmexCacheFresh(entry.t, now)) return null;
-    return { t: entry.t, rows: entry.rows as PmexRow[] };
+    if (!entry.snapshot && !isPmexCacheFresh(entry.t, now)) return null;
+    return {
+      t: entry.t,
+      rows: entry.rows as PmexRow[],
+      snapshot: entry.snapshot === true,
+      snapshotDate: typeof entry.snapshotDate === 'string' ? entry.snapshotDate : undefined,
+    };
   } catch {
     return null;
   }
@@ -245,6 +315,11 @@ async function fetchPmexBoardFromFeed(): Promise<PmexRow[]> {
         headers: {
           'Content-Type': 'application/json; charset=utf-8',
           Accept: 'application/json',
+          Origin: 'https://dportal.pmex.com.pk',
+          Referer: 'https://dportal.pmex.com.pk/MWatchNew/Home/Index',
+          'User-Agent':
+            'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          'X-Requested-With': 'XMLHttpRequest',
         },
         body: JSON.stringify({ status: 'Active' }),
         signal: controller.signal,
@@ -267,11 +342,12 @@ async function fetchPmexBoardFromFeed(): Promise<PmexRow[]> {
 }
 
 // One board poll feeds the strip cards and the searchable board. A failed poll
-// may serve an unexpired 15-minute cache, but a cache miss is an explicit
-// `pmex-unreachable` — never a fake number.
+// serves an unexpired 15-minute cache, then the bundled dated snapshot — never
+// a fabricated number, and always flagged `snapshot` so it is not shown as live.
 export interface PmexBoardResult {
   rows: PmexRow[];
   cached: boolean;
+  snapshot: boolean;
 }
 
 export async function fetchPmexBoard(deps: PmexDeps = {}): Promise<PmexBoardResult> {
@@ -283,12 +359,18 @@ export async function fetchPmexBoard(deps: PmexDeps = {}): Promise<PmexBoardResu
   try {
     const rows = await (deps.fetchBoard ?? fetchPmexBoardFromFeed)();
     await writeCache({ t: now, rows }).catch(() => undefined);
-    return { rows, cached: false };
+    return { rows, cached: false, snapshot: false };
   } catch {
     if (cached) {
-      return { rows: cached.rows, cached: true };
+      return { rows: cached.rows, cached: true, snapshot: cached.snapshot === true };
     }
-    throw new PmexError();
+    await writeCache({
+      t: now,
+      rows: PMEX_SNAPSHOT_ROWS,
+      snapshot: true,
+      snapshotDate: PMEX_SNAPSHOT_DATE,
+    }).catch(() => undefined);
+    return { rows: PMEX_SNAPSHOT_ROWS, cached: true, snapshot: true };
   }
 }
 

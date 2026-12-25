@@ -136,6 +136,25 @@ test('compare: chart geometry draws one path per series and coarse UTC weekly la
   assert.ok(geometry.max >= 100);
 });
 
+test('compare: geometry at the magnified 300px height keeps all coordinates inside the canvas', () => {
+  const series = buildCompareSeries([dailySeries('KSE100.KAR', 100, 1, 40)], 30);
+  const width = 320;
+  const height = 300;
+  const geometry = chartGeometry(series, width, height);
+
+  assert.equal(geometry.height, height);
+  const pairs = [...geometry.lines[0].path.matchAll(/[ML]([\d.]+) ([\d.]+)/g)];
+  assert.ok(pairs.length > 0, 'the line path has coordinate pairs');
+  assert.ok(pairs.every((match) => {
+    const x = Number(match[1]);
+    const y = Number(match[2]);
+    return Number.isFinite(x) && Number.isFinite(y) &&
+      x >= 0 && x <= width && y >= 0 && y <= height;
+  }));
+  assert.ok(geometry.gridY.every((grid) => grid.y >= 0 && grid.y <= height));
+  assert.ok(geometry.ticksX.every((tick) => tick.x >= 0 && tick.x <= width));
+});
+
 test('compare: date labels are computed in UTC, independent of the device zone', () => {
   assert.equal(formatUtcDateLabel(Date.UTC(2026, 0, 5)), '05 Jan');
   assert.equal(formatUtcDateLabel(Date.UTC(2026, 11, 31)), '31 Dec');

@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Platform } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Platform, RefreshControl } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import {
   getHoldings,
@@ -25,6 +25,7 @@ const DEFAULT_ALERT_TEXT = 'KSE-100 · direction not predicted';
 const CONTRACT_TEXT =
   'Information only · Not investment advice · Rahnuma will never tell you to buy or sell';
 const MONO_FONT = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
+const BRIEFING_ERROR = 'Briefing could not load. Pull down to retry. Your portfolio and budget still work.';
 
 function monthKeyFor(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
@@ -63,6 +64,8 @@ export default function BriefingScreen() {
   const [hasSavedSip, setHasSavedSip] = useState(false);
   const [lastBuildMonth, setLastBuildMonth] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const routeAlertText: string | undefined = route.params?.alertText;
   const alertCopy = enforceNoDirective(routeAlertText ?? DEFAULT_ALERT_TEXT).text;
@@ -106,10 +109,22 @@ export default function BriefingScreen() {
       setPlannedSipPKR(planned);
       setHasSavedSip(savedSip);
       setLastBuildMonth(unitsHistory.length > 0 ? unitsHistory[unitsHistory.length - 1].monthKey : null);
+      setError(null);
+    } catch {
+      setError(BRIEFING_ERROR);
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -127,105 +142,127 @@ export default function BriefingScreen() {
         <View style={styles.centered}>
           <LoadingState label="Assembling your briefing..." />
         </View>
-      ) : briefing === null ? (
-        <View style={styles.centered}>
-          <Text style={styles.unavailable}>
-            Briefing unavailable. Your portfolio and budget still work offline.
-          </Text>
-        </View>
       ) : (
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-          {/* 1. Alert bar — the only red-tinted surface on the screen. */}
-          <View style={styles.alertBar}>
-            <Text style={styles.alertText}>{alertCopy}</Text>
-            <View style={styles.quoteRow}>
-              <View style={styles.quoteBlock}>
-                <Text style={styles.quoteTicker}>
-                  {reference ? reference.ticker.toUpperCase() : 'NO QUOTE ON DEVICE'}
-                </Text>
-                <Text style={styles.quotePrice}>
-                  {briefing.pricePKR === null ? '—' : formatPKR(briefing.pricePKR)}
-                </Text>
-              </View>
-              <Chip label={freshnessLabel} />
-            </View>
-          </View>
-
-          {/* 2. Plan, restated — facts from the user's own ledger. */}
-          <Card>
-            <Text style={typography.sectionTitle}>Your plan, restated</Text>
-            <View style={styles.statRow}>
-              <Text style={typography.caption}>SIP due this month</Text>
-              <Text style={styles.statValue}>{formatPKR(plannedSipPKR)}</Text>
-            </View>
-            <View style={styles.statRow}>
-              <Text style={typography.caption}>Spare capacity</Text>
-              <Text style={styles.statValue}>{formatPKR(briefing.affordablePKR)}</Text>
-            </View>
-            {!hasSavedSip && (
-              <Text style={styles.hint}>Default amount · edit in Budget</Text>
-            )}
-            <View style={styles.statusRow}>
-              {briefing.planIntact ? (
-                <>
-                  <Text style={[styles.check, { color: colors.success }]}>✓</Text>
-                  <Text style={[typography.bodyStrong, { color: colors.success }]}>
-                    Plan is intact. Affordable.
-                  </Text>
-                </>
-              ) : (
-                <Text style={[typography.bodyStrong, { color: colors.warning }]}>
-                  Short of the plan amount this month.
-                </Text>
-              )}
-            </View>
-          </Card>
-
-          {/* 3. Mechanics, not prediction. */}
-          <Card>
-            <Text style={typography.sectionTitle}>
-              What a fixed amount does in a falling market
-            </Text>
-            {unitsLastMonth !== null && (
-              <View style={styles.mechRow}>
-                <Text style={typography.caption}>{lastBuildLabel}</Text>
-                <Text style={styles.mono}>{unitsLastMonth.toFixed(2)} units</Text>
-              </View>
-            )}
-            <View style={styles.mechRow}>
-              <Text style={typography.caption}>Today at quote</Text>
-              <Text style={styles.mono}>
-                {unitsToday === null ? '—' : `${unitsToday.toFixed(2)} units`}
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
+          }
+        >
+          {error !== null ? <Text style={styles.errorNote}>{error}</Text> : null}
+          {briefing === null ? (
+            error === null ? (
+              <Text style={styles.unavailable}>
+                Briefing unavailable. Your portfolio and budget still work offline.
               </Text>
-            </View>
-            <Text style={styles.caption}>
-              Same rupees, more units — by definition. No forecast stated.
-            </Text>
-          </Card>
-
-          {/* 4. Streak — evidence of what the user already does. */}
-          <Card>
-            <Text style={typography.sectionTitle}>Your streak</Text>
-            {streakMonths > 0 && (
-              <View style={styles.dotsRow}>
-                {Array.from({ length: Math.min(streakMonths, 12) }).map((_, index) => (
-                  <View key={index} style={styles.dot} />
-                ))}
+            ) : null
+          ) : (
+            <>
+              {/* 1. Alert bar — the only red-tinted surface on the screen. */}
+              <View style={styles.alertBar}>
+                <Text style={styles.alertText}>{alertCopy}</Text>
+                <View style={styles.quoteRow}>
+                  <View style={styles.quoteBlock}>
+                    <Text style={styles.quoteTicker}>
+                      {reference ? reference.ticker.toUpperCase() : 'NO QUOTE ON DEVICE'}
+                    </Text>
+                    <Text style={styles.quotePrice}>
+                      {briefing.pricePKR === null ? '—' : formatPKR(briefing.pricePKR)}
+                    </Text>
+                  </View>
+                  <Chip label={freshnessLabel} />
+                </View>
               </View>
-            )}
-            <Text style={styles.caption}>{streakMonths} monthly builds · no skips</Text>
-          </Card>
+
+              {/* 2. Plan, restated — facts from the user's own ledger. */}
+              <Card>
+                <Text style={typography.sectionTitle}>Your plan, restated</Text>
+                <View style={styles.statRow}>
+                  <Text style={typography.caption}>SIP due this month</Text>
+                  <Text style={styles.statValue}>{formatPKR(plannedSipPKR)}</Text>
+                </View>
+                <View style={styles.statRow}>
+                  <Text style={typography.caption}>Spare capacity</Text>
+                  <Text style={styles.statValue}>{formatPKR(briefing.affordablePKR)}</Text>
+                </View>
+                {!hasSavedSip && (
+                  <Text style={styles.hint}>Default amount · edit in Budget</Text>
+                )}
+                <View style={styles.statusRow}>
+                  {briefing.planIntact ? (
+                    <>
+                      <Text style={[styles.check, { color: colors.success }]}>✓</Text>
+                      <Text style={[typography.bodyStrong, { color: colors.success }]}>
+                        Plan is intact. Affordable.
+                      </Text>
+                    </>
+                  ) : (
+                    <Text style={[typography.bodyStrong, { color: colors.warning }]}>
+                      Short of the plan amount this month.
+                    </Text>
+                  )}
+                </View>
+              </Card>
+
+              {/* 3. Mechanics, not prediction. */}
+              <Card>
+                <Text style={typography.sectionTitle}>
+                  What a fixed amount does in a falling market
+                </Text>
+                {unitsLastMonth !== null && (
+                  <View style={styles.mechRow}>
+                    <Text style={typography.caption}>{lastBuildLabel}</Text>
+                    <Text style={styles.mono}>{unitsLastMonth.toFixed(2)} units</Text>
+                  </View>
+                )}
+                <View style={styles.mechRow}>
+                  <Text style={typography.caption}>Today at quote</Text>
+                  <Text style={styles.mono}>
+                    {unitsToday === null ? '—' : `${unitsToday.toFixed(2)} units`}
+                  </Text>
+                </View>
+                <Text style={styles.caption}>
+                  Same rupees, more units — by definition. No forecast stated.
+                </Text>
+              </Card>
+
+              {/* 4. Streak — evidence of what the user already does. */}
+              <Card>
+                <Text style={typography.sectionTitle}>Your streak</Text>
+                {streakMonths > 0 && (
+                  <View style={styles.dotsRow}>
+                    {Array.from({ length: Math.min(streakMonths, 12) }).map((_, index) => (
+                      <View key={index} style={styles.dot} />
+                    ))}
+                  </View>
+                )}
+                <Text style={styles.caption}>{streakMonths} monthly builds · no skips</Text>
+              </Card>
+            </>
+          )}
         </ScrollView>
       )}
 
       {/* 5. Pinned contract bar — permanent, outside the scroll view. */}
       <View style={styles.contractBar}>
         <Text style={styles.contractText}>{CONTRACT_TEXT}</Text>
-        <Button
-          label="Close briefing"
-          onPress={() => navigation.goBack()}
-          variant="secondary"
-        />
+        <View style={styles.contractActions}>
+          <Button
+            label="Refresh"
+            onPress={onRefresh}
+            variant="secondary"
+            size="sm"
+            style={styles.contractButton}
+          />
+          <Button
+            label="Close briefing"
+            onPress={() => navigation.goBack()}
+            variant="secondary"
+            size="sm"
+            style={styles.contractButton}
+          />
+        </View>
       </View>
     </View>
   );
@@ -237,6 +274,12 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
   centered: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.xl },
   unavailable: { ...typography.caption, textAlign: 'center' },
+  errorNote: {
+    ...typography.caption,
+    color: colors.warning,
+    marginBottom: spacing.md,
+    lineHeight: 18,
+  },
 
   alertBar: {
     backgroundColor: colors.danger,
@@ -308,4 +351,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
     fontFamily: fonts.regular,
   },
+  contractActions: { flexDirection: 'row', justifyContent: 'space-between' },
+  contractButton: { flex: 1, marginHorizontal: spacing.xs },
 });

@@ -5,6 +5,10 @@ function useNavigation() {
   return { navigate() {}, goBack() {}, setOptions() {} };
 }
 
+function useRoute() {
+  return { params: {} };
+}
+
 function useFocusEffect(effect) {
   const React = require('react');
   React.useEffect(effect, [effect]);
@@ -14,4 +18,4 @@ function useIsFocused() {
   return true;
 }
 
-module.exports = { useNavigation, useFocusEffect, useIsFocused };
+module.exports = { useNavigation, useRoute, useFocusEffect, useIsFocused };

@@ -17,7 +17,7 @@ import {
   formatOutlookNumber,
 } from '../services/globalMarkets';
 import type { InstrumentQuote } from '../services/globalMarkets';
-import { buildPmexQuote, fetchPmexBoard } from '../services/pmexService';
+import { PMEX_SNAPSHOT_LABEL, buildPmexQuote, fetchPmexBoard } from '../services/pmexService';
 import type { PmexQuote } from '../services/pmexService';
 import {
   PMEX_BOARD_EMPTY,
@@ -111,6 +111,7 @@ export default function CommandCenterScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [pmex, setPmex] = useState<PmexQuote | null>(null);
   const [pmexOffline, setPmexOffline] = useState(false);
+  const [pmexSnapshot, setPmexSnapshot] = useState(false);
   const [property, setProperty] = useState<InstrumentQuote | null>(null);
   const [pmexAssets, setPmexAssets] = useState<PmexAsset[]>([]);
   const [pmexQuery, setPmexQuery] = useState('');
@@ -136,10 +137,12 @@ export default function CommandCenterScreen() {
       setPmex(buildPmexQuote(board.rows, rate));
       setPmexAssets(buildPmexAssets(board.rows, rate));
       setPmexOffline(false);
+      setPmexSnapshot(board.snapshot === true);
     } else {
       setPmex(null);
       setPmexAssets([]);
       setPmexOffline(true);
+      setPmexSnapshot(false);
     }
     setProperty(propertyQuote);
 
@@ -324,23 +327,25 @@ export default function CommandCenterScreen() {
           <Text style={styles.secHint}>signed % · {cards.length} marks</Text>
         </View>
 
-        <View style={styles.fusionGrid}>
+        <View style={styles.fusionList}>
           {cards.map((card) => (
             <View
               key={card.symbol}
-              style={[styles.mcard, { borderLeftColor: toneColor(card.tone) }]}
+              style={[styles.mrow, { borderLeftColor: toneColor(card.tone) }]}
             >
               <View style={styles.mTop}>
                 <Text style={styles.mLabel} numberOfLines={1}>
                   {card.label}
                 </Text>
+                {card.urdu ? (
+                  <Text style={styles.mUrdu} numberOfLines={1}>
+                    {card.urdu}
+                  </Text>
+                ) : null}
                 {card.sourceChip ? (
                   <Text style={styles.mSourceChip}>{card.sourceChip}</Text>
                 ) : null}
               </View>
-              <Text style={styles.mUrdu} numberOfLines={1}>
-                {card.urdu}
-              </Text>
               <Text style={styles.mPrice} numberOfLines={1} adjustsFontSizeToFit>
                 {card.value}
               </Text>
@@ -365,7 +370,11 @@ export default function CommandCenterScreen() {
         <View style={styles.secLabel}>
           <Text style={styles.secTitle}>PMEX board</Text>
           <Text style={styles.secHint}>
-            {pmexOffline ? 'offline' : `${pmexVisible.length}/${pmexAssets.length} contracts`}
+            {pmexSnapshot
+              ? PMEX_SNAPSHOT_LABEL
+              : pmexOffline
+                ? 'offline'
+                : `${pmexVisible.length}/${pmexAssets.length} contracts`}
           </Text>
         </View>
 
@@ -394,8 +403,11 @@ export default function CommandCenterScreen() {
 
           {pmexOffline ? (
             <Text style={styles.offlineText}>{PMEX_BOARD_OFFLINE}</Text>
-          ) : pmexVisible.length === 0 ? (
-            <Text style={styles.offlineText}>{PMEX_BOARD_EMPTY}</Text>
+          ) : null}
+          {!pmexOffline && pmexVisible.length === 0 ? (
+            <Text style={styles.offlineText}>
+              {pmexSnapshot ? 'No matching contracts in snapshot.' : PMEX_BOARD_EMPTY}
+            </Text>
           ) : (
             pmexVisible.map((asset) => (
               <View key={asset.contract} style={styles.boardRow}>
@@ -442,7 +454,7 @@ export default function CommandCenterScreen() {
             <Text style={styles.offlineText}>Feed unavailable — try on mobile data</Text>
           ) : (
             <>
-              <CompareChart series={compareSeries} width={chartWidth} height={190} />
+              <CompareChart series={compareSeries} width={chartWidth} height={300} />
               <View style={styles.legendWrap}>
                 {COMPARE_SERIES.map((spec) => {
                   const match = compareSeries.find((entry) => entry.symbol === spec.symbol);
@@ -650,84 +662,41 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
 
-  fusionGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
+  fusionList: {
     marginBottom: spacing.lg,
   },
-  mcard: {
-    flexBasis: '22%',
-    flexGrow: 1,
-    minWidth: 0,
-    minHeight: 108,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+  mrow: {
     borderLeftWidth: 3,
-    borderRadius: radius.md,
-    paddingVertical: 9,
-    paddingHorizontal: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    paddingVertical: spacing.md,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.xs,
   },
-  mTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  mTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
   mLabel: {
     color: colors.textPrimary,
-    fontSize: 10.5,
+    fontSize: 12.5,
     fontFamily: fonts.bold,
     letterSpacing: 0.4,
-    textTransform: 'uppercase',
     flexShrink: 1,
-  },
-  mSourceChip: {
-    fontFamily: MONO_FONT,
-    fontSize: 7.5,
-    letterSpacing: 0.4,
-    color: colors.textMuted,
-    backgroundColor: colors.surfaceSunken,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: radius.full,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    marginLeft: 4,
-    overflow: 'hidden',
   },
   mUrdu: {
     color: colors.textSecondary,
-    fontSize: 11,
-    lineHeight: 17,
-    minHeight: 17,
+    fontSize: 12,
+    lineHeight: 18,
     fontFamily: fonts.regular,
     writingDirection: 'rtl',
+    marginLeft: spacing.sm,
   },
-  mPrice: {
-    color: colors.textPrimary,
+  mSourceChip: {
     fontFamily: MONO_FONT,
-    fontSize: 14.5,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-    marginTop: 3,
-  },
-  mPkr: {
-    color: colors.textMuted,
-    fontFamily: MONO_FONT,
-    fontSize: 8.5,
-    letterSpacing: -0.1,
-    marginTop: 1,
-  },
-  mFoot: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 'auto',
-    paddingTop: spacing.xs,
-  },
-  mDelta: { fontFamily: MONO_FONT, fontSize: 12.5, fontWeight: '700' },
-  mTime: { fontFamily: MONO_FONT, fontSize: 9, color: colors.textMuted },
-  staleChip: {
-    fontFamily: MONO_FONT,
-    fontSize: 8.5,
-    letterSpacing: 0.8,
+    fontSize: 9.5,
+    letterSpacing: 0.4,
     color: colors.textMuted,
     backgroundColor: colors.surfaceSunken,
     borderWidth: 1,
@@ -735,6 +704,43 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     paddingHorizontal: 5,
     paddingVertical: 1,
+    marginLeft: spacing.sm,
+    overflow: 'hidden',
+  },
+  mPrice: {
+    color: colors.textPrimary,
+    fontFamily: MONO_FONT,
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+    marginTop: spacing.xs,
+  },
+  mPkr: {
+    color: colors.textMuted,
+    fontFamily: MONO_FONT,
+    fontSize: 11,
+    letterSpacing: -0.1,
+    marginTop: 1,
+  },
+  mFoot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.xs,
+  },
+  mDelta: { fontFamily: MONO_FONT, fontSize: 13, fontWeight: '700' },
+  mTime: { fontFamily: MONO_FONT, fontSize: 11, color: colors.textMuted },
+  staleChip: {
+    fontFamily: MONO_FONT,
+    fontSize: 10.5,
+    letterSpacing: 0.8,
+    color: colors.textMuted,
+    backgroundColor: colors.surfaceSunken,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.full,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
     overflow: 'hidden',
   },
 

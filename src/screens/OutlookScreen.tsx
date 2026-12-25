@@ -88,11 +88,19 @@ export default function OutlookScreen() {
   const [councilLoading, setCouncilLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [lastAttempted, setLastAttempted] = useState('—');
 
   const load = useCallback(async () => {
-    const result = await fetchOutlookQuotes();
+    let result: Awaited<ReturnType<typeof fetchOutlookQuotes>>;
+    try {
+      result = await fetchOutlookQuotes();
+    } catch {
+      result = { quotes: [], degraded: [] };
+    }
     setQuotes(result.quotes);
     setDegraded(result.degraded);
+    setLastAttempted(clockLabel());
+    setLoading(false);
 
     let keyed = false;
     try {
@@ -126,14 +134,17 @@ export default function OutlookScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      load().finally(() => setLoading(false));
+      load();
     }, [load])
   );
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await load();
-    setRefreshing(false);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   if (loading) {
@@ -173,6 +184,7 @@ export default function OutlookScreen() {
             <Text style={styles.greetUr}>{OUTLOOK_HEADLINE.ur}</Text>
           </Text>
           <Text style={styles.heroSub}>{OUTLOOK_HEADLINE.roman}</Text>
+          <Text style={styles.attemptLine}>last attempted {lastAttempted}</Text>
         </View>
 
         {degraded.length > 0 ? (
@@ -356,6 +368,12 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 19,
     fontFamily: fonts.regular,
+  },
+  attemptLine: {
+    marginTop: spacing.xs,
+    color: colors.textMuted,
+    fontFamily: MONO_FONT,
+    fontSize: 10.5,
   },
 
   degradedNote: {

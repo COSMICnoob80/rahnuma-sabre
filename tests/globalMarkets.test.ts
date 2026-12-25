@@ -5,12 +5,17 @@ import {
   OUTLOOK_CACHE_PREFIX,
   OUTLOOK_CACHE_TTL_MS,
   OUTLOOK_SYMBOLS,
+  OUTLOOK_TOTAL_TIMEOUT_MS,
+  REQUEST_TIMEOUT_MS,
   buildDegradedQuote,
+  fetchOutlookQuotes,
+  firstNonNull,
   formatOutlookNumber,
   freshnessChip,
   isCacheFresh,
   outlookCacheKey,
   outlookDegradedSymbols,
+  raceWithTimeout,
   parseDpsCompanyQuote,
   parseDpsIndexRow,
   parseStooqCsv,
@@ -279,5 +284,65 @@ test('degraded: a national row with no provider and no cache is flagged, never d
   assert.deepEqual(outlookDegradedSymbols(quotes), ['KSE100.KAR']);
   assert.equal(toChips(quotes[1]).value, 'No quote on device');
   assert.equal(freshnessChip(quotes[1], NOW), 'no data');
+});
+
+test('timeout: per-request cap is 4s and the total outlook cap is 8s', () => {
+  assert.equal(REQUEST_TIMEOUT_MS, 4_000);
+  assert.equal(OUTLOOK_TOTAL_TIMEOUT_MS, 8_000);
+});
+
+test('race: firstNonNull runs attempts in parallel, keeps priority and survives rejections', async () => {
+  const started: number[] = [];
+  const result = await firstNonNull<number>([
+    async () => {
+      started.push(1);
+      throw new Error('yahoo blocked');
+    },
+    async () => {
+      started.push(2);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return 42;
+    },
+  ]);
+  assert.equal(result, 42);
+  assert.deepEqual(started, [1, 2], 'both providers must start without waiting for the first');
+
+  const priority = await firstNonNull<number>([
+    async () => 100,
+    async () => 200,
+  ]);
+  assert.equal(priority, 100, 'the higher-priority provider wins');
+  assert.equal(await firstNonNull<number>([async () => null]), null);
+});
+
+test('timeout: raceWithTimeout resolves null on a hanging promise and never throws', async () => {
+  assert.equal(await raceWithTimeout(new Promise<number>(() => undefined), 15), null);
+  assert.equal(
+    await raceWithTimeout(Promise.reject(new Error('blocked')).catch(() => null), 15),
+    null
+  );
+  assert.equal(await raceWithTimeout(Promise.resolve(7), 100), 7);
+});
+
+test('timeout: fetchOutlookQuotes caps the total wait and degrades unresolved symbols', async () => {
+  const fast = quote();
+  const started = Date.now();
+  const result = await fetchOutlookQuotes(NOW, {
+    totalTimeoutMs: 25,
+    fetchOne: async (spec) => {
+      if (spec.sourceSymbol === fast.symbol) return fast;
+      return new Promise<ReturnType<typeof quote>>(() => undefined);
+    },
+  });
+
+  assert.ok(Date.now() - started < 500, 'the total cap must not wait for blocked hosts');
+  assert.equal(result.quotes.length, OUTLOOK_SYMBOLS.length, 'every row stays rendered');
+  assert.equal(result.quotes.find((q) => q.symbol === fast.symbol)?.fresh, true);
+  assert.equal(result.degraded.length, OUTLOOK_SYMBOLS.length - 1);
+  for (const q of result.quotes.filter((item) => item.symbol !== fast.symbol)) {
+    assert.equal(q.fresh, false);
+    assert.equal(q.pricePKR, null);
+    assert.match(freshnessChip(q, NOW), /^no data$/);
+  }
 });
 

@@ -26,7 +26,7 @@ export function CompareChart({ series, width, height }: CompareChartProps) {
   if (geometry.lines.length === 0) return null;
 
   const right = width - DEFAULT_CHART_PAD.right;
-  const labelBottom = height - 6;
+  const labelBottom = height - 8;
 
   return (
     <Svg width={width} height={height}>
@@ -45,9 +45,9 @@ export function CompareChart({ series, width, height }: CompareChartProps) {
         <SvgText
           key={`ylabel-${index}`}
           x={2}
-          y={grid.y - 2}
+          y={grid.y + 3}
           fill={colors.textMuted}
-          fontSize={8}
+          fontSize={10}
           fontFamily={MONO_FONT}
         >
           {grid.value.toFixed(0)}
@@ -68,7 +68,7 @@ export function CompareChart({ series, width, height }: CompareChartProps) {
           x={tick.x}
           y={labelBottom}
           fill={colors.textMuted}
-          fontSize={8}
+          fontSize={10}
           fontFamily={MONO_FONT}
           textAnchor="middle"
         >

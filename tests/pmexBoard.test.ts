@@ -187,3 +187,21 @@ test('pmex board: filter chips and search compose', () => {
     ['SL100OZ-DE26']
   );
 });
+
+test('pmex board: visiblePmexAssets composes a mixed-case query with a category filter', () => {
+  const assets = buildPmexAssets(BOARD, USD_PKR);
+
+  assert.deepEqual(
+    visiblePmexAssets(assets, '  Go100Oz  ', 'Metals').map((asset) => asset.contract),
+    ['GO100OZ-DE26']
+  );
+  assert.deepEqual(
+    visiblePmexAssets(assets, 'mEtAlS', 'Energy').map((asset) => asset.contract),
+    [],
+    'a query matching a category in another group must not leak across chips'
+  );
+  assert.deepEqual(
+    visiblePmexAssets(assets, 'PHY', 'Metals').map((asset) => asset.contract),
+    ['TOLAGOLD-WED', 'MTOLAGOLD-WED']
+  );
+});

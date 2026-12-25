@@ -3,12 +3,17 @@ import assert from 'node:assert/strict';
 import {
   GRAMS_PER_TOLA,
   PMEX_DATETIME_UTC_SHIFT_S,
+  PMEX_SNAPSHOT_DATE,
+  PMEX_SNAPSHOT_LABEL,
+  PMEX_SNAPSHOT_ROWS,
   TROY_OZ_PER_TOLA,
   buildPmexQuote,
+  fetchPmexBoard,
   parsePmexBoard,
   pkrPerGramFromTola,
   pkrPerTolaFromUsdPerOz,
 } from '../src/services/pmexService.ts';
+import type { PmexCacheEntry } from '../src/services/pmexService.ts';
 import { parseYahooQuotePage } from '../src/services/globalMarkets.ts';
 import type { InstrumentQuote } from '../src/services/globalMarkets.ts';
 import { buildCommodityCards, buildPropertyCard } from '../src/utils/fusionStrip.ts';
@@ -192,4 +197,71 @@ test('property card: ^DJUSRE shows the index level only — an index point is no
   assert.equal(buildPropertyCard(null, NOW).value, 'No data');
   assert.equal(buildPropertyCard(null, NOW).pkrValue, null);
   assert.equal(buildPropertyCard(null, NOW).stale, true);
+});
+
+test('pmex snapshot: bundled rows are only the documented harvest contracts and prices', () => {
+  assert.equal(PMEX_SNAPSHOT_DATE, '2026-11-04');
+  assert.equal(PMEX_SNAPSHOT_LABEL, 'SNAPSHOT 2026-11-04 · live feed blocked');
+  assert.deepEqual(
+    PMEX_SNAPSHOT_ROWS.map((row) => row.contract),
+    [
+      'GO100OZ-DE26',
+      'TOLAGOLD-WED',
+      'SL100OZ-DE26',
+      'BRENT10-JA27',
+      'CRUDE1-DE26',
+      'MTOLAGOLD-WED',
+    ]
+  );
+
+  const byContract = Object.fromEntries(PMEX_SNAPSHOT_ROWS.map((row) => [row.contract, row]));
+  assert.equal(byContract['GO100OZ-DE26'].bid, 4056.3);
+  assert.equal(byContract['GO100OZ-DE26'].changePct, 3.01);
+  assert.equal(byContract['TOLAGOLD-WED'].bid, 415833);
+  assert.equal(byContract['TOLAGOLD-WED'].changePct, -2.68);
+  assert.equal(byContract['SL100OZ-DE26'].bid, 52.257);
+  assert.equal(byContract['SL100OZ-DE26'].changePct, null, 'no invented delta for snapshot rows');
+  assert.equal(byContract['BRENT10-JA27'].ask, 100.57);
+  assert.equal(byContract['CRUDE1-DE26'].bid, 93.14);
+  assert.equal(byContract['MTOLAGOLD-WED'].bid, 424);
+
+  const quote = buildPmexQuote(PMEX_SNAPSHOT_ROWS, USD_PKR);
+  assert.equal(quote.goldPkrPerTola, 420324.5);
+  assert.equal(quote.goldUsdPerOz, 4056.55);
+  assert.equal(quote.silverUsdPerOz, 52.27);
+});
+
+test('pmex snapshot: a blocked feed seeds the cache once and always flags snapshot', async () => {
+  let stored: PmexCacheEntry | null = null;
+  let writes = 0;
+  let reads = 0;
+  const deps = {
+    now: NOW,
+    fetchBoard: async () => {
+      throw new Error('HTTP 403 Just a moment...');
+    },
+    readCache: async () => {
+      reads += 1;
+      return stored;
+    },
+    writeCache: async (entry: PmexCacheEntry) => {
+      writes += 1;
+      stored = entry;
+    },
+  };
+
+  const first = await fetchPmexBoard(deps);
+  assert.equal(first.snapshot, true);
+  assert.equal(first.cached, true);
+  assert.equal(first.rows, PMEX_SNAPSHOT_ROWS);
+  assert.equal(stored?.snapshot, true);
+  assert.equal(stored?.snapshotDate, PMEX_SNAPSHOT_DATE);
+  assert.equal(writes, 1);
+
+  // A later read (even past the 15-minute live TTL) serves the seeded snapshot.
+  const later = await fetchPmexBoard({ ...deps, now: NOW + 60 * 60 * 1000 });
+  assert.equal(later.snapshot, true);
+  assert.equal(later.rows, PMEX_SNAPSHOT_ROWS);
+  assert.equal(writes, 1, 'the snapshot is seeded once, not rewritten on every failed poll');
+  assert.equal(reads, 2);
 });

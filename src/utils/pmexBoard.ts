@@ -14,10 +14,10 @@
  */
 
 import type { PmexRow } from '../services/pmexService.ts';
-import { midPrice, pkrPerTolaFromUsdPerOz } from '../services/pmexService.ts';
+import { PMEX_SNAPSHOT_LABEL, midPrice, pkrPerTolaFromUsdPerOz } from '../services/pmexService.ts';
 import { formatOutlookNumber } from '../services/globalMarkets.ts';
 
-export const PMEX_BOARD_OFFLINE = 'PMEX offline';
+export const PMEX_BOARD_OFFLINE = PMEX_SNAPSHOT_LABEL;
 export const PMEX_BOARD_EMPTY = 'No live contracts.';
 
 export type PmexGroup = 'Metals' | 'Energy' | 'FX' | 'Other';
