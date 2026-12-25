@@ -33,7 +33,7 @@ test('directory: every row has a valid kind, name and city', () => {
     assert.ok(ADVISOR_CITIES.includes(row.city), `${row.name} city not in ADVISOR_CITIES`);
   }
 
-  const keys = new Set(ADVISORS.map((row) => `${row.kind}:${row.name}`));
+  const keys = new Set(ADVISORS.map((row) => `${row.name}:${row.city}:${row.address ?? ''}`));
   assert.equal(keys.size, ADVISORS.length, 'duplicate roster rows');
 });
 
@@ -84,7 +84,19 @@ test('directory: city filter narrows to that city and combines with kind', () =>
   assert.ok(lahoreAmcs.length > 0);
   assert.ok(lahoreAmcs.every((row) => row.kind === 'AMC' && row.city === 'Lahore'));
 
-  assert.deepEqual(filterAdvisors(ADVISORS, { kind: 'All', city: 'Quetta', query: '' }), []);
+  const quetta = filterAdvisors(ADVISORS, { kind: 'All', city: 'Quetta', query: '' });
+  assert.ok(quetta.length > 0);
+  assert.ok(quetta.every((row) => row.city === 'Quetta' && row.kind === 'AMC'));
+});
+
+test('directory: city list covers the major branch cities with no exact duplicate rows', () => {
+  for (const city of ['Karachi', 'Lahore', 'Islamabad', 'Quetta', 'Peshawar', 'Multan', 'Faisalabad', 'Sialkot', 'Gujranwala', 'Hyderabad']) {
+    assert.ok(ADVISOR_CITIES.includes(city), `missing city ${city}`);
+    assert.ok(ADVISORS.some((row) => row.city === city && row.kind === 'AMC'), `no AMC branch row for ${city}`);
+  }
+
+  const keys = ADVISORS.map((row) => `${row.name}|${row.city}|${row.address ?? ''}`);
+  assert.equal(new Set(keys).size, keys.length, 'exact duplicate (name + city + address) in roster');
 });
 
 test('directory: search matches name or city, case-insensitively, and trims', () => {
