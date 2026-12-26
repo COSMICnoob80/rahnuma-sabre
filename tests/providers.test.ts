@@ -12,8 +12,10 @@ import { EMBEDDED_KEY_PROVIDER_IDS } from '../src/services/advisoryKey.ts';
 
 test('provider chain: Gemini is in the chain with the pinned model id', () => {
   const gemini = providerById('gemini');
-  assert.equal(gemini.defaultModel, 'gemini-3.8-flash');
-  assert.ok(gemini.models.some((model) => model.value === 'gemini-3.8-flash'));
+  assert.equal(gemini.defaultModel, 'gemini-3.5-flash');
+  assert.ok(gemini.models.some((model) => model.value === 'gemini-3.5-flash'));
+  assert.ok(gemini.modelCandidates.includes('gemini-3.5-flash-lite'));
+  assert.ok(!gemini.modelCandidates.includes('gemini-2.5-flash'));
   assert.ok(PROVIDERS.some((provider) => provider.id === 'gemini'));
 });
 
@@ -109,9 +111,9 @@ test('model ladder: each provider pins its ordered model candidates', () => {
     'llama-3.1-8b-instant',
   ]);
   assert.deepEqual(modelCandidatesFor('gemini'), [
-    'gemini-3.8-flash',
+    'gemini-3.5-flash',
+    'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
-    'gemini-2.5-flash',
   ]);
   assert.deepEqual(modelCandidatesFor('openrouter'), [
     'deepseek/deepseek-v4-flash',
@@ -128,8 +130,9 @@ test('model ladder: the selected model leads and is never duplicated', () => {
   ]);
   assert.deepEqual(modelCandidatesFor('gemini', 'gemini-3.8-flash'), [
     'gemini-3.8-flash',
+    'gemini-3.5-flash',
+    'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
-    'gemini-2.5-flash',
   ]);
   const custom = modelCandidatesFor('gemini', 'gemini-3.5-flash');
   assert.equal(custom[0], 'gemini-3.5-flash');

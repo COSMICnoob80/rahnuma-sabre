@@ -21,6 +21,12 @@ jobs:
           node-version: 20
           cache: npm
 
+      - name: Read the app version
+        id: appver
+        run: |
+          echo "code=$(node -p 'require("./app.json").expo.android.versionCode')" >> "$GITHUB_OUTPUT"
+          echo "name=$(node -p 'require("./app.json").expo.version')" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -75,12 +81,12 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: records-preview
-          name: Records preview - latest master
+          name: Records preview - latest master (v${{ steps.appver.outputs.code }})
           prerelease: true
           body: |
-            Debug-signed preview build from the latest master. It is not a production release.
+            Debug-signed preview build from the latest master: versionCode ${{ steps.appver.outputs.code }}, versionName ${{ steps.appver.outputs.name }}. It is not a production release.
 
-            Uninstall any older Rahnuma build before installing this one, because this preview is signed with a different key.
+            Uninstall any older Rahnuma build (r16 and earlier) before installing this one, because this preview is signed with a different key.
 
             The app is offline-first. Add your own Groq or Gemini key in Settings for the advisory council. Live market feeds need a phone; the web preview cannot make cross-origin requests.
           files: android/app/build/outputs/apk/release/*.apk
