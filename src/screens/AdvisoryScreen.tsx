@@ -18,8 +18,9 @@ import {
 import { colors } from '../theme/colors';
 import { spacing, radius } from '../theme/spacing';
 import { Chip } from '../components';
-import { EMBEDDED_KEY_CHIP_LABEL, getEmbeddedGroqKey } from '../services/advisoryKey';
+import { EMBEDDED_KEY_CHIP_LABEL, getEmbeddedGroqKey, getEmbeddedGeminiKey } from '../services/advisoryKey';
 import { ADVISORY_DISCLOSURE } from '../data/privacyCopy';
+import { computePortfolioXray } from '../utils/portfolioXray';
 import { fonts } from '../utils/fonts';
 
 const GREETING =
@@ -50,7 +51,7 @@ export default function AdvisoryScreen() {
   const flatListRef = useRef<FlatList>(null);
 
   useEffect(() => {
-    setEmbeddedKeyActive(getEmbeddedGroqKey() !== null);
+    setEmbeddedKeyActive(getEmbeddedGroqKey() !== null || getEmbeddedGeminiKey() !== null);
     (async () => setProviderReady(await hasAnyProvider()))();
   }, []);
 
@@ -71,7 +72,24 @@ export default function AdvisoryScreen() {
 
     const savingsRate = income > 0 ? (((income - expenses) / income) * 100).toFixed(1) : '0';
 
-    return `[User Portfolio]\n${portfolio || 'No holdings recorded'}\n\n[Current Month Budget]\nIncome: Rs.${income}\nExpenses: Rs.${expenses}\nSavings Rate: ${savingsRate}%`;
+    const xray = computePortfolioXray(
+      holdings.map((h) => ({
+        ticker: h.ticker,
+        quantity: h.quantity,
+        price: h.current_price ?? h.avg_buy_price,
+        costBasis: h.avg_buy_price * h.quantity,
+        sector: 'Holding',
+      }))
+    );
+    const largest = xray.weights[0];
+    const facts =
+      holdings.length > 0
+        ? `\n\n[Computed facts from the ledger]\nTotal recorded value: Rs.${xray.totalValue.toFixed(0)}\nLargest holding: ${
+            largest ? `${largest.ticker} ${xray.largestHoldingPct.toFixed(1)}%` : 'none'
+          }\nTop five share: ${xray.topFivePct.toFixed(1)}%\nHHI: ${xray.hhi.toFixed(3)}\nUse these computed figures verbatim for any percentage or total; do not recalculate them.`
+        : '';
+
+    return `[User Portfolio]\n${portfolio || 'No holdings recorded'}${facts}\n\n[Current Month Budget]\nIncome: Rs.${income}\nExpenses: Rs.${expenses}\nSavings Rate: ${savingsRate}%`;
   };
 
   const pushAssistant = (message: Message) => setMessages((prev) => [...prev, message]);
